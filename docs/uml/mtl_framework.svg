@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760" viewBox="0 0 1300 760" role="img" aria-labelledby="title description">
+  <title id="title">UML package diagram for models.mtl_framework</title>
+  <desc id="description">The framework facade re-exports data, encoders, architectures, and task packages. The run pipeline composes them.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#46617c"/></marker>
+    <style>
+      .bg{fill:#f7f9fc}.title{font:700 30px 'Segoe UI',Arial;fill:#172b4d}.sub{font:15px 'Segoe UI',Arial;fill:#52657a}
+      .box{fill:#edf4ff;stroke:#466f9a;stroke-width:2;rx:12}.api{fill:#e9f6f1;stroke:#43866f;stroke-width:2;rx:12}
+      .head{font:700 17px 'Segoe UI',Arial;fill:#17324d;text-anchor:middle}.text{font:13px Consolas,monospace;fill:#30455c}
+      .arrow{stroke:#46617c;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect class="bg" width="1300" height="760"/>
+  <text class="title" x="42" y="58">Package UML — models.mtl_framework</text>
+  <text class="sub" x="44" y="86">Public facade, subpackages, and runtime composition</text>
+  <rect class="api" x="430" y="120" width="440" height="110"/>
+  <text class="head" x="650" y="153">__init__.py · public API</text>
+  <text class="text" x="460" y="181">re-exports dataset, encoders, architectures, tasks</text>
+  <text class="text" x="460" y="205">stable imports for client code</text>
+  <rect class="box" x="70" y="320" width="270" height="145"/>
+  <text class="head" x="205" y="355">data</text>
+  <text class="text" x="94" y="390">StackedLumbarDataset</text>
+  <text class="text" x="94" y="418">volumes + safe inputs + targets</text>
+  <rect class="box" x="370" y="320" width="250" height="145"/>
+  <text class="head" x="495" y="355">encoders</text>
+  <text class="text" x="394" y="390">BaseContextEncoder</text>
+  <text class="text" x="394" y="418">ClinicalBERT / tabular</text>
+  <rect class="box" x="650" y="320" width="270" height="145"/>
+  <text class="head" x="785" y="355">architectures</text>
+  <text class="text" x="674" y="390">U-Net + multimodal backbone</text>
+  <text class="text" x="674" y="418">MTL model / task routing</text>
+  <rect class="box" x="950" y="320" width="280" height="145"/>
+  <text class="head" x="1090" y="355">tasks</text>
+  <text class="text" x="974" y="390">BaseTask + 3 task heads</text>
+  <text class="text" x="974" y="418">masked, uncertainty losses</text>
+  <path class="arrow" d="M500 230L250 310"/>
+  <path class="arrow" d="M585 230L510 310"/>
+  <path class="arrow" d="M715 230L775 310"/>
+  <path class="arrow" d="M800 230L1060 310"/>
+  <rect class="api" x="370" y="545" width="560" height="135"/>
+  <text class="head" x="650" y="580">run_pipeline.py · composition root / CLI</text>
+  <text class="text" x="400" y="613">validates paths → calls optional process APIs → trains/evaluates</text>
+  <text class="text" x="400" y="642">injects dataset, context encoder, backbone, and task instances</text>
+  <path class="arrow" d="M205 465V520H440V535"/>
+  <path class="arrow" d="M495 465V535"/>
+  <path class="arrow" d="M785 465V520H860V535"/>
+  <path class="arrow" d="M1090 465V520H860V535"/>
+  <text class="sub" x="70" y="720">Dashed runtime dependencies are described in the DFD; the process package is absent in this checkout.</text>
+</svg>

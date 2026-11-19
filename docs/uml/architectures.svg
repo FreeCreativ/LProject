@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="920" viewBox="0 0 1450 920" role="img" aria-labelledby="title description">
+  <title id="title">UML class diagram for the architectures package</title>
+  <desc id="description">DoubleConv2D is used by UNet2DBase. MultimodalUNetBackbone injects a U-Net and context encoder. MultimodalMTLModel injects the backbone and task collection.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#445b73"/></marker>
+    <style>
+      .bg{fill:#f7f9fc}.title{font:700 29px 'Segoe UI',Arial;fill:#172b4d}.sub{font:15px 'Segoe UI',Arial;fill:#52657a}
+      .box{fill:#fff;stroke:#4673a5;stroke-width:2}.external{fill:#fff8e9;stroke:#b98026;stroke-width:2}
+      .head{font:700 16px 'Segoe UI',Arial;fill:#17324d;text-anchor:middle}.st{font:italic 12px 'Segoe UI',Arial;fill:#65768a;text-anchor:middle}
+      .tx{font:12px Consolas,monospace;fill:#30455c}.d{stroke:#b7c5d5;stroke-width:1.2}
+      .assoc{stroke:#445b73;stroke-width:2;fill:none;marker-end:url(#arrow)}.label{font:12px 'Segoe UI',Arial;fill:#52657a}
+      .note{fill:#fff5e3;stroke:#bf7a16;stroke-width:2}
+    </style>
+  </defs>
+  <rect class="bg" width="1450" height="920"/>
+  <text class="title" x="42" y="58">UML — models.mtl_framework.architectures</text>
+  <text class="sub" x="44" y="86">Composition relationships show dependency injection at construction time.</text>
+
+  <rect class="box" x="60" y="160" width="300" height="170"/>
+  <text class="st" x="210" y="183">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="head" x="210" y="207">DoubleConv2D</text>
+  <line class="d" x1="60" y1="219" x2="360" y2="219"/>
+  <text class="tx" x="77" y="245">+ in_channels / out_channels</text>
+  <line class="d" x1="60" y1="258" x2="360" y2="258"/>
+  <text class="tx" x="77" y="284">+ Conv2d → BatchNorm → GELU</text>
+  <text class="tx" x="77" y="309">+ forward([B,C,H,W])</text>
+
+  <rect class="box" x="420" y="160" width="360" height="200"/>
+  <text class="st" x="600" y="183">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="head" x="600" y="207">UNet2DBase</text>
+  <line class="d" x1="420" y1="219" x2="780" y2="219"/>
+  <text class="tx" x="437" y="245">+ in_channels / base_channels</text>
+  <text class="tx" x="437" y="270">+ encoder skips + bottleneck</text>
+  <line class="d" x1="420" y1="284" x2="780" y2="284"/>
+  <text class="tx" x="437" y="310">+ forward(image) → bottleneck, map</text>
+  <text class="tx" x="437" y="337">decoded map [B,C,224,224]</text>
+  <path class="assoc" d="M420 235H390V245H368"/>
+  <text class="label" x="375" y="226">uses × 9</text>
+
+  <rect class="external" x="60" y="435" width="300" height="150"/>
+  <text class="st" x="210" y="458">&lt;&lt;external package dependency&gt;&gt;</text>
+  <text class="head" x="210" y="482">BaseContextEncoder</text>
+  <line class="d" x1="60" y1="494" x2="360" y2="494"/>
+  <text class="tx" x="77" y="520">+ embed_dim</text>
+  <text class="tx" x="77" y="548">+ forward(context) → [B,S,E]</text>
+
+  <rect class="box" x="420" y="425" width="440" height="220"/>
+  <text class="st" x="640" y="448">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="head" x="640" y="472">MultimodalUNetBackbone</text>
+  <line class="d" x1="420" y1="484" x2="860" y2="484"/>
+  <text class="tx" x="438" y="510">+ unet: UNet2DBase</text>
+  <text class="tx" x="438" y="535">+ context_encoder: BaseContextEncoder</text>
+  <text class="tx" x="438" y="560">+ cross_attention: MultiheadAttention</text>
+  <line class="d" x1="420" y1="574" x2="860" y2="574"/>
+  <text class="tx" x="438" y="600">+ forward(image, context) → shared_features</text>
+  <text class="tx" x="438" y="627">decoded map · bottleneck · level embeddings</text>
+  <path class="assoc" d="M600 360V414"/>
+  <text class="label" x="609" y="396">1 injected U-Net</text>
+  <path class="assoc" d="M360 510H412"/>
+  <text class="label" x="365" y="500">1 injected encoder</text>
+
+  <rect class="external" x="930" y="425" width="270" height="155"/>
+  <text class="st" x="1065" y="448">&lt;&lt;external package dependency&gt;&gt;</text>
+  <text class="head" x="1065" y="472">BaseTask</text>
+  <line class="d" x1="930" y1="484" x2="1200" y2="484"/>
+  <text class="tx" x="947" y="510">+ task_name / target_key</text>
+  <text class="tx" x="947" y="536">+ log_var + masked loss contract</text>
+  <text class="tx" x="947" y="561">+ prediction head subclasses</text>
+
+  <rect class="box" x="930" y="665" width="330" height="180"/>
+  <text class="st" x="1095" y="688">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="head" x="1095" y="712">MultimodalMTLModel</text>
+  <line class="d" x1="930" y1="724" x2="1260" y2="724"/>
+  <text class="tx" x="947" y="750">+ backbone: MultimodalUNetBackbone</text>
+  <text class="tx" x="947" y="775">+ tasks: ModuleDict[BaseTask]</text>
+  <line class="d" x1="930" y1="789" x2="1260" y2="789"/>
+  <text class="tx" x="947" y="815">+ forward(image, context, targets?)</text>
+  <path class="assoc" d="M860 535H900V750H922"/>
+  <text class="label" x="870" y="525">1 backbone</text>
+  <path class="assoc" d="M1065 580V655"/>
+  <text class="label" x="1076" y="625">1..* injected tasks</text>
+
+  <rect class="note" x="1300" y="160" width="110" height="685" rx="12"/>
+  <text class="head" x="1355" y="195">Feature</text>
+  <text class="head" x="1355" y="218">contract</text>
+  <line class="d" x1="1315" y1="235" x2="1395" y2="235"/>
+  <text class="tx" x="1313" y="270">image</text>
+  <text class="tx" x="1313" y="293">[B,3,224,224]</text>
+  <text class="tx" x="1313" y="340">context</text>
+  <text class="tx" x="1313" y="363">[B,S,E]</text>
+  <text class="tx" x="1313" y="410">shared</text>
+  <text class="tx" x="1313" y="433">features</text>
+  <text class="tx" x="1313" y="480">decoded</text>
+  <text class="tx" x="1313" y="503">[B,C,224,224]</text>
+  <text class="tx" x="1313" y="550">levels</text>
+  <text class="tx" x="1313" y="573">[B,5,E]</text>
+  <text class="tx" x="1313" y="635">losses</text>
+  <text class="tx" x="1313" y="658">masked</text>
+  <text class="tx" x="1313" y="681">per-task</text>
+  <text class="tx" x="1313" y="704">+ weighted</text>
+  <text class="tx" x="1313" y="727">aggregate</text>
+  <text class="sub" x="60" y="885">Task classes and inheritance are detailed in the companion tasks UML. Context encoders are detailed in encoders UML.</text>
+</svg>

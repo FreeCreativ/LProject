@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="850" viewBox="0 0 1450 850" role="img" aria-labelledby="title description">
+  <title id="title">UML class diagram for the tasks package</title>
+  <desc id="description">BaseTask is an abstract module extended by segmentation, localization, and pathology classification tasks.</desc>
+  <defs>
+    <marker id="triangle" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M1 1L15 8L1 15Z" fill="#fff" stroke="#445b73" stroke-width="1.5"/></marker>
+    <style>
+      .bg{fill:#f7f9fc}.title{font:700 29px 'Segoe UI',Arial;fill:#172b4d}.box{fill:#fff;stroke:#4673a5;stroke-width:2}
+      .abstract{fill:#fff8e9;stroke:#b98026;stroke-width:2}.head{font:700 16px 'Segoe UI',Arial;fill:#17324d;text-anchor:middle}
+      .st{font:italic 12px 'Segoe UI',Arial;fill:#65768a;text-anchor:middle}.tx{font:13px Consolas,monospace;fill:#30455c}
+      .d{stroke:#b7c5d5;stroke-width:1.2}.inherit{stroke:#445b73;stroke-width:2;fill:none;marker-end:url(#triangle)}
+      .note{fill:#fff5e3;stroke:#bf7a16;stroke-width:2}
+    </style>
+  </defs>
+  <rect class="bg" width="1450" height="850"/>
+  <text class="title" x="42" y="58">UML — models.mtl_framework.tasks</text>
+  <rect class="abstract" x="415" y="115" width="620" height="190"/>
+  <text class="st" x="725" y="140">&lt;&lt;abstract, nn.Module&gt;&gt;</text>
+  <text class="head" x="725" y="166">BaseTask</text>
+  <line class="d" x1="415" y1="178" x2="1035" y2="178"/>
+  <text class="tx" x="438" y="204">+ task_name: str · target_key: str</text>
+  <text class="tx" x="438" y="229">+ log_var: learnable homoscedastic uncertainty</text>
+  <line class="d" x1="415" y1="242" x2="1035" y2="242"/>
+  <text class="tx" x="438" y="270">+ forward(shared_features) · compute_loss(prediction, target)</text>
+  <text class="tx" x="438" y="292">+ has_valid_targets(target) · masked_mean(loss, valid, reference)</text>
+
+  <rect class="box" x="55" y="405" width="410" height="260"/>
+  <text class="st" x="260" y="430">&lt;&lt;BaseTask&gt;&gt;</text>
+  <text class="head" x="260" y="456">SpineSegmentationTask</text>
+  <line class="d" x1="55" y1="468" x2="465" y2="468"/>
+  <text class="tx" x="75" y="496">+ classifier: Conv2d(1×1)</text>
+  <text class="tx" x="75" y="521">+ target_key: segmentation</text>
+  <line class="d" x1="55" y1="535" x2="465" y2="535"/>
+  <text class="tx" x="75" y="563">+ 13 pixel classes</text>
+  <text class="tx" x="75" y="588">+ masked CrossEntropy</text>
+  <text class="tx" x="75" y="613">+ soft Dice loss</text>
+  <text class="tx" x="75" y="642">Output: logits [B,K,H,W]</text>
+
+  <rect class="box" x="520" y="405" width="410" height="260"/>
+  <text class="st" x="725" y="430">&lt;&lt;BaseTask&gt;&gt;</text>
+  <text class="head" x="725" y="456">DiscLevelLocalizationTask</text>
+  <line class="d" x1="520" y1="468" x2="930" y2="468"/>
+  <text class="tx" x="540" y="496">+ per-level coordinate MLP</text>
+  <text class="tx" x="540" y="521">+ target_key: coordinates</text>
+  <line class="d" x1="520" y1="535" x2="930" y2="535"/>
+  <text class="tx" x="540" y="563">+ L1-L2 … L5-S1</text>
+  <text class="tx" x="540" y="588">+ normalized (y,x) ∈ [0,1]²</text>
+  <text class="tx" x="540" y="613">+ missing-pair masked Smooth L1</text>
+  <text class="tx" x="540" y="642">Output: coordinates [B,5,2]</text>
+
+  <rect class="box" x="985" y="405" width="410" height="260"/>
+  <text class="st" x="1190" y="430">&lt;&lt;BaseTask&gt;&gt;</text>
+  <text class="head" x="1190" y="456">DiscPathologyClassificationTask</text>
+  <line class="d" x1="985" y1="468" x2="1395" y2="468"/>
+  <text class="tx" x="1005" y="496">+ detection head: binary per level</text>
+  <text class="tx" x="1005" y="521">+ morphology head: 5 classes</text>
+  <text class="tx" x="1005" y="546">+ axial-zone head: 6 binary labels</text>
+  <line class="d" x1="985" y1="560" x2="1395" y2="560"/>
+  <text class="tx" x="1005" y="588">+ target_key: pathology</text>
+  <text class="tx" x="1005" y="613">+ masked BCE + CE / optional focal</text>
+  <text class="tx" x="1005" y="642">Output: detection, class, zone logits</text>
+
+  <path class="inherit" d="M260 405V350H600V313"/>
+  <path class="inherit" d="M725 405V313"/>
+  <path class="inherit" d="M1190 405V350H850V313"/>
+
+  <rect class="note" x="55" y="710" width="1340" height="85" rx="12"/>
+  <text class="head" x="725" y="740">Label semantics</text>
+  <text class="tx" x="80" y="769">Normal · Bulge · Protrusion · Extrusion · Sequestration. Generic “herniation” can supervise detection without inventing subtype.</text>
+  <text class="tx" x="80" y="789">Every task masks unavailable targets; active task losses are uncertainty-weighted by MultimodalMTLModel.</text>
+</svg>

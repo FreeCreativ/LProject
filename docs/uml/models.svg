@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title description">
+  <title id="title">UML package diagram for models</title>
+  <desc id="description">Top-level models Python package containing and re-exporting the mtl_framework package.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#46617c"/></marker>
+    <style>
+      .bg{fill:#f7f9fc}.title{font:700 30px 'Segoe UI',Arial;fill:#172b4d}.sub{font:16px 'Segoe UI',Arial;fill:#52657a}
+      .pkg{fill:#fff;stroke:#466f9a;stroke-width:2}.box{fill:#edf4ff;stroke:#466f9a;stroke-width:2}
+      .head{font:700 19px 'Segoe UI',Arial;fill:#17324d;text-anchor:middle}.text{font:14px Consolas,monospace;fill:#30455c}
+      .arrow{stroke:#46617c;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect class="bg" width="1000" height="560"/>
+  <text class="title" x="42" y="58">Package UML — models</text>
+  <text class="sub" x="44" y="88">Top-level Python namespace</text>
+  <rect class="pkg" x="70" y="145" width="860" height="340" rx="18"/>
+  <path d="M70 182V145H245V182Z" fill="#e1ecf8" stroke="#466f9a" stroke-width="2"/>
+  <text class="head" x="158" y="170">models</text>
+  <rect class="box" x="300" y="235" width="410" height="175" rx="12"/>
+  <text class="head" x="505" y="270">mtl_framework</text>
+  <line x1="300" y1="284" x2="710" y2="284" stroke="#aabbd0"/>
+  <text class="text" x="325" y="315">package: models.mtl_framework</text>
+  <text class="text" x="325" y="343">__init__.py re-exports public API</text>
+  <text class="text" x="325" y="371">run_pipeline.py: CLI composition root</text>
+  <text class="text" x="325" y="395">data · encoders · architectures · tasks</text>
+  <path class="arrow" d="M505 218V228"/>
+  <text class="sub" x="70" y="525">models/__init__.py defines the namespace; model implementation resides in mtl_framework.</text>
+</svg>

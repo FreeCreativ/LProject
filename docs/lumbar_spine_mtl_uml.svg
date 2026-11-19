@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1260" viewBox="0 0 1800 1260" role="img" aria-labelledby="title description">
+  <title id="title">Lumbar Spine MTL Project UML Class Diagram</title>
+  <desc id="description">UML overview of the stacked patient dataset, context encoder inheritance, U-Net architecture, multimodal backbone, multi-task model, and task hierarchy.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M1,1 L11,6 L1,11 Z" fill="#445b73"/>
+    </marker>
+    <marker id="triangle" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto">
+      <path d="M1,1 L15,8 L1,15 Z" fill="#fff" stroke="#445b73" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .bg { fill: #f7f9fc; }
+      .title { font: 700 34px 'Segoe UI', Arial, sans-serif; fill: #172b4d; }
+      .subtitle { font: 16px 'Segoe UI', Arial, sans-serif; fill: #52657a; }
+      .package { fill: #fff; stroke: #c9d4e2; stroke-width: 2; rx: 18; }
+      .package-title { font: 700 20px 'Segoe UI', Arial, sans-serif; fill: #234; }
+      .classbox { fill: #fff; stroke: #4673a5; stroke-width: 2; }
+      .abstract { fill: #fff8e9; stroke: #b98026; stroke-width: 2; }
+      .class-title { font: 700 15px 'Segoe UI', Arial, sans-serif; fill: #17324d; text-anchor: middle; }
+      .stereo { font: italic 12px 'Segoe UI', Arial, sans-serif; fill: #65768a; text-anchor: middle; }
+      .member { font: 13px Consolas, 'Courier New', monospace; fill: #30455c; }
+      .divider { stroke: #b7c5d5; stroke-width: 1.3; }
+      .inherit { stroke: #445b73; stroke-width: 2.2; fill: none; marker-end: url(#triangle); }
+      .association { stroke: #445b73; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .dependency { stroke: #65768a; stroke-width: 1.8; stroke-dasharray: 7 6; fill: none; marker-end: url(#arrow); }
+      .edge-label { font: 12px 'Segoe UI', Arial, sans-serif; fill: #52657a; }
+      .note { fill: #fff5e3; stroke: #bf7a16; stroke-width: 2; rx: 12; }
+      .note-text { font: 13px 'Segoe UI', Arial, sans-serif; fill: #704700; }
+      .footer { font: 14px 'Segoe UI', Arial, sans-serif; fill: #52657a; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1800" height="1260"/>
+  <text class="title" x="48" y="58">Lumbar Spine MTL — UML Class Diagram</text>
+  <text class="subtitle" x="50" y="88">Implemented dependency injection, inheritance, and task/data contracts · models/mtl_framework/</text>
+
+  <rect class="package" x="35" y="116" width="355" height="405" rx="18"/>
+  <text class="package-title" x="58" y="151">data</text>
+  <rect class="classbox" x="66" y="180" width="292" height="300"/>
+  <text class="stereo" x="212" y="203">&lt;&lt;Dataset&gt;&gt;</text>
+  <text class="class-title" x="212" y="225">StackedLumbarDataset</text>
+  <line class="divider" x1="66" y1="238" x2="358" y2="238"/>
+  <text class="member" x="82" y="261">+ volume_root: Path</text>
+  <text class="member" x="82" y="282">+ labels_csv: Path</text>
+  <text class="member" x="82" y="303">+ series: Sequence[str]</text>
+  <text class="member" x="82" y="324">+ context_mode: str</text>
+  <line class="divider" x1="66" y1="338" x2="358" y2="338"/>
+  <text class="member" x="82" y="362">+ __len__() -&gt; int</text>
+  <text class="member" x="82" y="384">+ __getitem__(index)</text>
+  <text class="member" x="82" y="406">- _load_center_slice(path)</text>
+  <text class="member" x="82" y="428">- _tabular_context(row)</text>
+  <text class="member" x="82" y="450">- _targets(row)</text>
+  <text class="member" x="82" y="470">Returns image [3,224,224]</text>
+
+  <rect class="package" x="420" y="116" width="565" height="405" rx="18"/>
+  <text class="package-title" x="444" y="151">encoders</text>
+  <rect class="abstract" x="558" y="175" width="290" height="142"/>
+  <text class="stereo" x="703" y="197">&lt;&lt;abstract, nn.Module&gt;&gt;</text>
+  <text class="class-title" x="703" y="219">BaseContextEncoder</text>
+  <line class="divider" x1="558" y1="230" x2="848" y2="230"/>
+  <text class="member" x="574" y="254">+ embed_dim: int</text>
+  <line class="divider" x1="558" y1="267" x2="848" y2="267"/>
+  <text class="member" x="574" y="291">+ forward(context) -&gt; Tensor</text>
+
+  <rect class="classbox" x="448" y="362" width="238" height="128"/>
+  <text class="stereo" x="567" y="384">&lt;&lt;pre-imaging text&gt;&gt;</text>
+  <text class="class-title" x="567" y="406">ClinicalBERTEncoder</text>
+  <line class="divider" x1="448" y1="417" x2="686" y2="417"/>
+  <text class="member" x="463" y="440">+ model / tokenizer</text>
+  <text class="member" x="463" y="462">+ projection(768 → E)</text>
+  <rect class="classbox" x="718" y="362" width="238" height="128"/>
+  <text class="stereo" x="837" y="384">&lt;&lt;allowlisted features&gt;&gt;</text>
+  <text class="class-title" x="837" y="406">TabularCSVEncoder</text>
+  <line class="divider" x1="718" y1="417" x2="956" y2="417"/>
+  <text class="member" x="733" y="440">+ input_dim: int</text>
+  <text class="member" x="733" y="462">+ MLP → [B,1,E]</text>
+  <path class="inherit" d="M567 362 V336 H703 V323"/>
+  <path class="inherit" d="M837 362 V336 H703 V323"/>
+
+  <rect class="package" x="1015" y="116" width="750" height="405" rx="18"/>
+  <text class="package-title" x="1039" y="151">architectures</text>
+  <rect class="classbox" x="1045" y="182" width="300" height="168"/>
+  <text class="stereo" x="1195" y="204">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="class-title" x="1195" y="226">DoubleConv2D</text>
+  <line class="divider" x1="1045" y1="238" x2="1345" y2="238"/>
+  <text class="member" x="1061" y="262">+ Conv2d × 2</text>
+  <text class="member" x="1061" y="284">+ BatchNorm2d × 2</text>
+  <text class="member" x="1061" y="306">+ GELU × 2</text>
+  <text class="member" x="1061" y="330">+ forward([B,C,H,W])</text>
+
+  <rect class="classbox" x="1045" y="380" width="300" height="112"/>
+  <text class="stereo" x="1195" y="402">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="class-title" x="1195" y="424">UNet2DBase</text>
+  <line class="divider" x1="1045" y1="435" x2="1345" y2="435"/>
+  <text class="member" x="1061" y="458">+ forward(image) → (bottleneck, map)</text>
+  <text class="member" x="1061" y="480">+ decoded map [B,C,224,224]</text>
+  <path class="dependency" d="M1195 380 V357"/>
+  <text class="edge-label" x="1204" y="369">uses × 9</text>
+
+  <rect class="classbox" x="1400" y="180" width="330" height="155"/>
+  <text class="stereo" x="1565" y="202">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="class-title" x="1565" y="224">MultimodalUNetBackbone</text>
+  <line class="divider" x1="1400" y1="236" x2="1730" y2="236"/>
+  <text class="member" x="1416" y="260">+ unet: UNet2DBase</text>
+  <text class="member" x="1416" y="282">+ context_encoder: BaseContextEncoder</text>
+  <line class="divider" x1="1400" y1="295" x2="1730" y2="295"/>
+  <text class="member" x="1416" y="319">+ forward(image, context) → shared</text>
+  <path class="association" d="M1345 417 H1370 V260 H1392"/>
+  <text class="edge-label" x="1350" y="402">1</text>
+  <path class="association" d="M848 246 H1380 V305 H1392"/>
+  <text class="edge-label" x="1351" y="294">1</text>
+
+  <rect class="classbox" x="1400" y="375" width="330" height="117"/>
+  <text class="stereo" x="1565" y="397">&lt;&lt;nn.Module&gt;&gt;</text>
+  <text class="class-title" x="1565" y="419">MultimodalMTLModel</text>
+  <line class="divider" x1="1400" y1="430" x2="1730" y2="430"/>
+  <text class="member" x="1416" y="454">+ backbone: MultimodalUNetBackbone</text>
+  <text class="member" x="1416" y="476">+ tasks: ModuleDict[BaseTask]</text>
+  <path class="association" d="M1565 335 V367"/>
+  <text class="edge-label" x="1576" y="357">1 backbone</text>
+
+  <rect class="package" x="35" y="550" width="1730" height="600" rx="18"/>
+  <text class="package-title" x="58" y="586">tasks</text>
+  <rect class="abstract" x="670" y="625" width="420" height="170"/>
+  <text class="stereo" x="880" y="648">&lt;&lt;abstract, nn.Module&gt;&gt;</text>
+  <text class="class-title" x="880" y="670">BaseTask</text>
+  <line class="divider" x1="670" y1="682" x2="1090" y2="682"/>
+  <text class="member" x="688" y="707">+ task_name / target_key: str</text>
+  <text class="member" x="688" y="731">+ log_var: learnable scalar</text>
+  <line class="divider" x1="670" y1="744" x2="1090" y2="744"/>
+  <text class="member" x="688" y="768">+ forward() · compute_loss() · has_valid_targets()</text>
+
+  <rect class="classbox" x="95" y="890" width="400" height="190"/>
+  <text class="stereo" x="295" y="913">&lt;&lt;BaseTask&gt;&gt;</text>
+  <text class="class-title" x="295" y="935">SpineSegmentationTask</text>
+  <line class="divider" x1="95" y1="947" x2="495" y2="947"/>
+  <text class="member" x="112" y="973">+ 1×1 pixel classifier</text>
+  <text class="member" x="112" y="997">+ CE + Dice loss</text>
+  <text class="member" x="112" y="1021">+ ignore_index / missing mask</text>
+
+  <rect class="classbox" x="700" y="890" width="400" height="190"/>
+  <text class="stereo" x="900" y="913">&lt;&lt;BaseTask&gt;&gt;</text>
+  <text class="class-title" x="900" y="935">DiscLevelLocalizationTask</text>
+  <line class="divider" x1="700" y1="947" x2="1100" y2="947"/>
+  <text class="member" x="717" y="973">+ five level coordinate head</text>
+  <text class="member" x="717" y="997">+ normalized (y,x) ∈ [0,1]²</text>
+  <text class="member" x="717" y="1021">+ masked Smooth L1</text>
+
+  <rect class="classbox" x="1305" y="890" width="400" height="190"/>
+  <text class="stereo" x="1505" y="913">&lt;&lt;BaseTask&gt;&gt;</text>
+  <text class="class-title" x="1505" y="935">DiscPathologyClassificationTask</text>
+  <line class="divider" x1="1305" y1="947" x2="1705" y2="947"/>
+  <text class="member" x="1322" y="973">+ binary detection head</text>
+  <text class="member" x="1322" y="997">+ 5-class morphology head</text>
+  <text class="member" x="1322" y="1021">+ 6-zone multi-label head</text>
+  <text class="member" x="1322" y="1045">+ masked BCE / CE / optional focal</text>
+
+  <path class="inherit" d="M295 890 V850 H800 V803"/>
+  <path class="inherit" d="M900 890 V803"/>
+  <path class="inherit" d="M1505 890 V850 H960 V803"/>
+  <path class="association" d="M1565 492 V540 H1090 V690"/>
+  <text class="edge-label" x="1260" y="532">1..* injected task heads</text>
+
+  <rect class="note" x="70" y="1100" width="1635" height="36" rx="9"/>
+  <text class="note-text" x="88" y="1124">Context encoders accept pre-imaging inputs only. Dataset target tensors are separate. Center slices from independently stacked series are not guaranteed co-registered.</text>
+  <text class="footer" x="48" y="1200">UML reflects implemented Python class contracts. Training/evaluation orchestration and process.* export APIs are described in the DFD and README.</text>
+</svg>

@@ -13,6 +13,11 @@ task heads predict segmentation, disc centroids, morphology, and axial zones.
 
 ## Package structure
 
+See the end-to-end [Data Flow Diagram](docs/lumbar_spine_mtl_dfd.md) for the
+local DICOM preparation stages, PHI/label boundaries, MTL data flow, and
+current checkout limitations. Package-by-package UML images are indexed in
+[docs/uml/README.md](docs/uml/README.md).
+
 ```text
 lumbar_spine_mtl_2d/
 ├── data/                              # Local images and labels.csv

@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1180" viewBox="0 0 1800 1180" role="img" aria-labelledby="title description">
+  <title id="title">Lumbar Spine MRI MTL Data Flow Diagram</title>
+  <desc id="description">End-to-end local DICOM preparation, patient-level labels, multimodal training, evaluation, and inference with clinical data safety boundaries.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M1,1 L11,6 L1,11 Z" fill="#52657a"/>
+    </marker>
+    <marker id="dash-arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M1,1 L11,6 L1,11 Z" fill="#b36b00"/>
+    </marker>
+    <style>
+      .bg { fill: #f7f9fc; }
+      .title { font: 700 34px 'Segoe UI', Arial, sans-serif; fill: #172b4d; }
+      .subtitle { font: 16px 'Segoe UI', Arial, sans-serif; fill: #52657a; }
+      .lane { fill: #ffffff; stroke: #c9d4e2; stroke-width: 2; rx: 18; }
+      .lane-title { font: 700 21px 'Segoe UI', Arial, sans-serif; fill: #234; }
+      .node { fill: #eaf2ff; stroke: #4673a5; stroke-width: 2; rx: 12; }
+      .store { fill: #e9f6f1; stroke: #43866f; stroke-width: 2; }
+      .external { fill: #fff; stroke: #69798a; stroke-width: 2; rx: 12; }
+      .sensitive { fill: #fff0ef; stroke: #af5148; stroke-width: 2; }
+      .missing { fill: #fff5e3; stroke: #bf7a16; stroke-width: 2; stroke-dasharray: 8 6; rx: 12; }
+      .heading { font: 700 16px 'Segoe UI', Arial, sans-serif; fill: #17324d; text-anchor: middle; }
+      .body { font: 14px 'Segoe UI', Arial, sans-serif; fill: #30455c; text-anchor: middle; }
+      .small { font: 13px 'Segoe UI', Arial, sans-serif; fill: #52657a; }
+      .edge { stroke: #52657a; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
+      .edge-dash { stroke: #b36b00; stroke-width: 2.4; stroke-dasharray: 8 6; fill: none; marker-end: url(#dash-arrow); }
+      .edge-label { font: 13px 'Segoe UI', Arial, sans-serif; fill: #46596f; }
+      .warning { fill: #fff5e3; stroke: #bf7a16; stroke-width: 2; rx: 12; }
+      .warning-text { font: 14px 'Segoe UI', Arial, sans-serif; fill: #704700; }
+      .status { font: 700 14px 'Segoe UI', Arial, sans-serif; fill: #9c5e08; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1800" height="1180"/>
+  <text class="title" x="48" y="58">Lumbar Spine MRI — End-to-End Data Flow</text>
+  <text class="subtitle" x="50" y="88">Local DICOM preparation → patient-level multimodal learning → held-out evaluation and research inference</text>
+
+  <rect class="lane" x="34" y="112" width="1732" height="330" rx="18"/>
+  <text class="lane-title" x="58" y="148">A. Local data preparation</text>
+
+  <rect class="external" x="62" y="205" width="190" height="90" rx="12"/>
+  <text class="heading" x="157" y="239">DICOM source</text>
+  <text class="body" x="157" y="263">data/DICOM/&lt;ID&gt;/&lt;series&gt;</text>
+
+  <rect class="node" x="315" y="205" width="205" height="90" rx="12"/>
+  <text class="heading" x="417" y="239">process.preview</text>
+  <text class="body" x="417" y="263">accept/reject · IDs</text>
+  <text class="body" x="417" y="282">missing series</text>
+
+  <rect class="node" x="585" y="205" width="225" height="90" rx="12"/>
+  <text class="heading" x="697" y="239">process.extract</text>
+  <text class="body" x="697" y="263">dicom_png</text>
+  <text class="body" x="697" y="282">group_by_series=True</text>
+
+  <path class="edge" d="M252 250 H308"/>
+  <path class="edge" d="M520 250 H578"/>
+  <text class="edge-label" x="530" y="234">preview first</text>
+
+  <path class="edge" d="M810 230 H870"/>
+  <path class="edge" d="M810 270 H870"/>
+  <rect class="store" x="880" y="183" width="270" height="76" rx="12"/>
+  <text class="heading" x="1015" y="215">PNG slices</text>
+  <text class="body" x="1015" y="239">separate series exports</text>
+  <rect class="sensitive" x="880" y="277" width="270" height="94" rx="12"/>
+  <text class="heading" x="1015" y="311">Series + root manifests</text>
+  <text class="body" x="1015" y="335">paths · IDs · DICOM metadata</text>
+  <text class="body" x="1015" y="355">geometry · intensity · PHI</text>
+
+  <rect class="external" x="62" y="337" width="190" height="72" rx="12"/>
+  <text class="heading" x="157" y="367">Pre-imaging context</text>
+  <text class="body" x="157" y="390">referral / safe fields only</text>
+  <rect class="external" x="315" y="337" width="205" height="72" rx="12"/>
+  <text class="heading" x="417" y="367">Upstream features</text>
+  <text class="body" x="417" y="390">required for build_labels</text>
+  <rect class="sensitive" x="585" y="337" width="225" height="72" rx="12"/>
+  <text class="heading" x="697" y="367">data/labels.csv</text>
+  <text class="body" x="697" y="390">patient_id + context + targets</text>
+  <path class="edge" d="M252 373 H578"/>
+  <path class="edge" d="M520 373 H578"/>
+  <text class="edge-label" x="265" y="359">safe context</text>
+  <text class="edge-label" x="526" y="401">targets separately</text>
+
+  <rect class="node" x="1210" y="187" width="245" height="74" rx="12"/>
+  <text class="heading" x="1332" y="218">process.stack_patient_volumes</text>
+  <text class="body" x="1332" y="242">run separately per series</text>
+  <rect class="store" x="1500" y="167" width="235" height="100" rx="12"/>
+  <text class="heading" x="1617" y="201">Prepared volumes</text>
+  <text class="body" x="1617" y="225">stack/&lt;SERIES&gt;/&lt;ID&gt;/</text>
+  <text class="body" x="1617" y="247">volume.pt [D,H,W]</text>
+  <path class="edge" d="M1150 221 H1203"/>
+  <path class="edge" d="M1150 324 H1180 V224 H1203"/>
+  <path class="edge" d="M1455 224 H1493"/>
+  <text class="edge-label" x="1157" y="312">PNG + manifest + patient labels</text>
+
+  <rect class="missing" x="1210" y="300" width="525" height="100" rx="12"/>
+  <text class="status" x="1230" y="328">CURRENT CHECKOUT LIMITATION</text>
+  <text class="body" x="1472" y="353">process/ and configured data/DICOM + data/labels.csv are absent.</text>
+  <text class="body" x="1472" y="377">Preparation is intended; it has not run in this checkout.</text>
+
+  <rect class="lane" x="34" y="462" width="1732" height="475" rx="18"/>
+  <text class="lane-title" x="58" y="499">B. Multimodal MTL — models/mtl_framework</text>
+
+  <rect class="node" x="62" y="552" width="245" height="100" rx="12"/>
+  <text class="heading" x="184" y="584">StackedLumbarDataset</text>
+  <text class="body" x="184" y="608">center slice per series</text>
+  <text class="body" x="184" y="630">image [B,3,224,224]</text>
+  <path class="edge" d="M1617 267 V510 H184 V545"/>
+  <path class="edge" d="M697 409 V520 H184 V545"/>
+  <text class="edge-label" x="332" y="526">three volumes + safe context / separate targets</text>
+
+  <rect class="node" x="355" y="548" width="235" height="100" rx="12"/>
+  <text class="heading" x="472" y="580">Patient-level split</text>
+  <text class="body" x="472" y="604">train / eval / test</text>
+  <text class="body" x="472" y="626">seeded 70 / 15 / 15</text>
+  <path class="edge" d="M307 600 H348"/>
+
+  <rect class="node" x="640" y="535" width="260" height="112" rx="12"/>
+  <text class="heading" x="770" y="567">UNet2DBase</text>
+  <text class="body" x="770" y="592">3-channel 2D image encoder</text>
+  <text class="body" x="770" y="615">bottleneck + decoded map</text>
+  <text class="body" x="770" y="637">[B,C,224,224]</text>
+
+  <path class="edge" d="M590 575 H620 V568 H633"/>
+  <rect class="node" x="640" y="690" width="260" height="112" rx="12"/>
+  <text class="heading" x="770" y="722">Swappable context encoder</text>
+  <text class="body" x="770" y="746">ClinicalBERT: referral notes</text>
+  <text class="body" x="770" y="769">OR TabularCSV: safe allowlist</text>
+  <path class="edge" d="M590 620 H615 V746 H633"/>
+
+  <rect class="node" x="970" y="583" width="260" height="115" rx="12"/>
+  <text class="heading" x="1100" y="617">MultimodalUNetBackbone</text>
+  <text class="body" x="1100" y="642">cross-attention fusion</text>
+  <text class="body" x="1100" y="666">shared feature dictionary</text>
+  <path class="edge" d="M900 584 H960"/>
+  <path class="edge" d="M900 746 H935 V668 H960"/>
+
+  <rect class="node" x="1300" y="535" width="420" height="76" rx="12"/>
+  <text class="heading" x="1510" y="566">MultimodalMTLModel</text>
+  <text class="body" x="1510" y="590">routes features · uncertainty-weighted loss</text>
+  <path class="edge" d="M1230 640 H1260 V573 H1293"/>
+
+  <rect class="external" x="1300" y="635" width="128" height="94" rx="12"/>
+  <text class="heading" x="1364" y="665">Segmentation</text>
+  <text class="body" x="1364" y="689">vertebrae / discs</text>
+  <text class="body" x="1364" y="709">/ thecal sac</text>
+  <rect class="external" x="1448" y="635" width="128" height="94" rx="12"/>
+  <text class="heading" x="1512" y="665">Localization</text>
+  <text class="body" x="1512" y="689">five disc levels</text>
+  <text class="body" x="1512" y="709">normalized (y,x)</text>
+  <rect class="external" x="1596" y="635" width="124" height="94" rx="12"/>
+  <text class="heading" x="1658" y="665">Pathology</text>
+  <text class="body" x="1658" y="689">detection / class</text>
+  <text class="body" x="1658" y="709">/ axial zones</text>
+  <path class="edge" d="M1510 611 V625 H1364 V628"/>
+  <path class="edge" d="M1510 611 V628"/>
+  <path class="edge" d="M1510 611 V625 H1658 V628"/>
+
+  <rect class="store" x="970" y="758" width="260" height="90" rx="12"/>
+  <text class="heading" x="1100" y="791">Eval each epoch</text>
+  <text class="body" x="1100" y="815">held-out test once</text>
+  <text class="body" x="1100" y="836">loss; no test training</text>
+  <path class="edge" d="M472 648 V803 H960"/>
+  <path class="edge" d="M1230 803 H1262 V573 H1293"/>
+
+  <rect class="store" x="1300" y="778" width="190" height="74" rx="12"/>
+  <text class="heading" x="1395" y="809">Checkpoint</text>
+  <text class="body" x="1395" y="833">weights + split metadata</text>
+  <rect class="external" x="1520" y="778" width="200" height="74" rx="12"/>
+  <text class="heading" x="1620" y="809">Research report</text>
+  <text class="body" x="1620" y="833">scores, not diagnosis</text>
+  <path class="edge" d="M1510 611 V750 H1395 V771"/>
+  <path class="edge" d="M1510 611 V746 H1620 V771"/>
+
+  <rect class="warning" x="62" y="875" width="1658" height="42" rx="10"/>
+  <text class="warning-text" x="82" y="901">SAFETY / LIMITATIONS: manifests may contain PHI; PNG normalization is lossy; stacks do not preserve orientation or register modalities; post-scan labels are targets only.</text>
+
+  <text class="subtitle" x="48" y="976">Research scaffold only. Synthetic smoke checkpoints are not valid patient models; confirm real training provenance before inference.</text>
+  <text class="small" x="48" y="1010">Configured series: T1_TSE_SAG + T2_TSE_SAG + T2_TSE_TRA. T1_TSE_TRA can be stacked for preparation but is not an MTL input channel.</text>
+  <text class="small" x="48" y="1040">Solid arrows show intended local data flow. Dashed amber arrows mark required components missing from the inspected checkout.</text>
+</svg>

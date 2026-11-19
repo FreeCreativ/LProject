@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="700" viewBox="0 0 1100 700" role="img" aria-labelledby="title description">
+  <title id="title">UML class diagram for the encoders package</title>
+  <desc id="description">BaseContextEncoder is an abstract module extended by ClinicalBERTEncoder and TabularCSVEncoder.</desc>
+  <defs>
+    <marker id="triangle" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto"><path d="M1 1L15 8L1 15Z" fill="#fff" stroke="#445b73" stroke-width="1.5"/></marker>
+    <style>
+      .bg{fill:#f7f9fc}.title{font:700 29px 'Segoe UI',Arial;fill:#172b4d}.box{fill:#fff;stroke:#4673a5;stroke-width:2}
+      .abstract{fill:#fff8e9;stroke:#b98026;stroke-width:2}.head{font:700 17px 'Segoe UI',Arial;fill:#17324d;text-anchor:middle}
+      .st{font:italic 12px 'Segoe UI',Arial;fill:#65768a;text-anchor:middle}.tx{font:13px Consolas,monospace;fill:#30455c}
+      .d{stroke:#b7c5d5;stroke-width:1.2}.inherit{stroke:#445b73;stroke-width:2;fill:none;marker-end:url(#triangle)}
+      .note{fill:#fff5e3;stroke:#bf7a16;stroke-width:2}
+    </style>
+  </defs>
+  <rect class="bg" width="1100" height="700"/>
+  <text class="title" x="42" y="58">UML — models.mtl_framework.encoders</text>
+  <rect class="abstract" x="355" y="120" width="390" height="160"/>
+  <text class="st" x="550" y="145">&lt;&lt;abstract, nn.Module&gt;&gt;</text>
+  <text class="head" x="550" y="170">BaseContextEncoder</text>
+  <line class="d" x1="355" y1="183" x2="745" y2="183"/>
+  <text class="tx" x="376" y="210">+ embed_dim: int</text>
+  <line class="d" x1="355" y1="222" x2="745" y2="222"/>
+  <text class="tx" x="376" y="249">+ forward(context_batch) → [B,S,E]</text>
+  <rect class="box" x="80" y="390" width="420" height="205"/>
+  <text class="st" x="290" y="414">&lt;&lt;pre-imaging notes only&gt;&gt;</text>
+  <text class="head" x="290" y="440">ClinicalBERTEncoder</text>
+  <line class="d" x1="80" y1="452" x2="500" y2="452"/>
+  <text class="tx" x="100" y="479">+ model_name: medicalai/ClinicalBERT</text>
+  <text class="tx" x="100" y="504">+ tokenizer / transformer</text>
+  <text class="tx" x="100" y="529">+ projection: hidden_size → embed_dim</text>
+  <text class="tx" x="100" y="563">+ forward(notes) → [B,S,E]</text>
+  <rect class="box" x="600" y="390" width="420" height="205"/>
+  <text class="st" x="810" y="414">&lt;&lt;allowlisted pre-imaging numeric fields&gt;&gt;</text>
+  <text class="head" x="810" y="440">TabularCSVEncoder</text>
+  <line class="d" x1="600" y1="452" x2="1020" y2="452"/>
+  <text class="tx" x="620" y="479">+ input_dim / feature_names</text>
+  <text class="tx" x="620" y="504">+ MLP + LayerNorm</text>
+  <text class="tx" x="620" y="529">+ rejects non-allowlisted targets</text>
+  <text class="tx" x="620" y="563">+ forward(tensor) → [B,1,E]</text>
+  <path class="inherit" d="M290 390V325H480V288"/>
+  <path class="inherit" d="M810 390V325H620V288"/>
+  <rect class="note" x="80" y="620" width="940" height="48" rx="10"/>
+  <text class="tx" x="100" y="650">Leakage boundary: diagnostic reports, post-scan impressions, masks, and labels are never encoder inputs.</text>
+</svg>
