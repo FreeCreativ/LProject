@@ -182,5 +182,4 @@ cython_debug/
 
 # Model checkpoints may encode information from protected training data.
 checkpoints/
-data/
 /data/
