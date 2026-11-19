@@ -62,9 +62,12 @@ python main.py
 
 When `data/labels.csv` is absent, `main.py` uses one deterministic synthetic
 sample to exercise model shapes, masked-loss behavior, optimizer wiring, and
-JSON formatting. This fallback is for smoke testing only. Set
-`allow_synthetic_fallback=False` in any real training or evaluation pipeline.
-The demo performs a single step and is not a training recipe.
+JSON formatting. A single synthetic sample cannot form disjoint subsets, so
+the notebook/demo explicitly skips the split in this smoke-test-only path.
+With real rows, `main.py` creates reproducible patient-disjoint 70/15/15
+train/eval/test sets, evaluates loss after training and on the held-out test
+set, and requires at least three distinct patients. This one-epoch example is
+not a validated training recipe.
 
 ## Input manifest
 
@@ -191,3 +194,230 @@ validation should confirm that notes and structured variables were recorded
 before the index scan. Use de-identified data, control access to MRI and notes,
 and verify all image-label alignment before training. Outputs are example
 model predictions, not clinical findings.
+
+## Repository DICOM export, volume stacking, and MTL workflow
+
+### Checkout status and safe execution
+
+Run commands from the repository root (`.`). The requested relative paths are:
+
+```text
+data/DICOM/
+data/prepared/case-06/
+data/labels.csv
+data/prepared/stack/
+```
+
+In the checkout examined for this implementation, `process/`,
+`models/components/patient_volume_dataset.py`, `data/DICOM/`,
+`data/labels.csv`, and both prepared-output paths are absent. Therefore no
+`process.preview`, DICOM export, or volume stacking was run, and no export
+directory was created. The runner below checks this before doing work. Obtain
+the repository revision/data that includes the actual `process` package and
+the required inputs before running export or training. Do not copy
+PHI-containing manifests or images into Git.
+
+`data/` is already ignored by `.gitignore`; model checkpoints under
+`checkpoints/` are ignored as well. Manifest CSVs can contain source paths,
+patient identifiers, dates, and DICOM metadata that constitute PHI. Store
+manifests, DICOM/PNG files, volume tensors, labels, and checkpoints in
+access-controlled storage and do not publish them.
+
+### Five preparation stages
+
+1. **Validate paths, then preview first.** From the root, run:
+
+   ```powershell
+   py -3 -m models.mtl_framework.run_pipeline --stage preview
+   ```
+
+   This checks the configured relative paths and then calls the repository's
+   `process.preview` API on `Path("data/DICOM")`. The source root matters:
+   patient IDs are taken from the first numeric path component *relative to
+   that root* and numeric IDs are zero-padded to four digits. Passing the
+   repository root instead of `data/DICOM` can change which component is
+   interpreted as the patient ID. Preview results should report accepted and
+   rejected DICOMs, detected patient IDs, and missing expected series
+   (`T1_TSE_SAG`, `T1_TSE_TRA`, `T2_TSE_SAG`, `T2_TSE_TRA`). No such counts can
+   be reported for this checkout because `process` and `data/DICOM` are
+   missing. The extractor's exact filename/extension filtering rules also
+   cannot be verified until `process/extract.py` is available; this guide does
+   not substitute guessed filters.
+
+2. **Export grouped DICOM PNGs.** After verifying preview and confirming
+   `data/prepared/case-06/` does not already exist:
+
+   ```powershell
+   py -3 -m models.mtl_framework.run_pipeline --stage export
+   ```
+
+   The runner invokes the repository `process.extract` with
+   `mode="dicom_png"` and `group_by_series=True`. The existing extractor owns
+   its file filtering, metadata handling, and export format; this project
+   does not introduce a replacement exporter.
+
+3. **Inspect exports and manifests.** The expected tree is:
+
+   ```text
+   data/prepared/case-06/
+     T1_TSE_SAG/
+       0006_<source-stem>.png
+       manifest.csv
+     T1_TSE_TRA/
+       ...
+     T2_TSE_SAG/
+       ...
+     T2_TSE_TRA/
+       ...
+     manifest.csv
+   ```
+
+   Grouped extraction writes a series `manifest.csv` and a combined root
+   manifest. Per the repository contract, manifests carry source paths,
+   series and patient identifiers, DICOM metadata, geometry, and intensity
+   statistics. Treat those fields as PHI and protect them accordingly.
+
+4. **Stack each series independently.** Verify `data/labels.csv` has exactly
+   one row per patient and a `patient_id` column, and confirm each series
+   export has its own manifest. Then run:
+
+   ```powershell
+   py -3 -m models.mtl_framework.run_pipeline --stage stack --stack-method stack --image-size 224
+   ```
+
+   The runner invokes `process.stack_patient_volumes` separately for each
+   recognized series, passing that series' manifest, `data/labels.csv`, and
+   its own output directory. For example:
+
+   ```text
+   input:  data/prepared/case-06/T1_TSE_SAG/manifest.csv
+   labels: data/labels.csv
+   output: data/prepared/stack/T1_TSE_SAG/
+   ```
+
+   The expected output is one
+   `data/prepared/stack/<SERIES>/<PATIENT_ID>/volume.pt` per exported patient,
+   plus a downstream `labels.csv` with relative `volume_path` entries.
+   `method="stack"` with `image_size=224` resizes each PNG to `224x224` and
+   stacks slices into a depth-first `[D,224,224]` tensor. The other supported
+   repository methods `mean`, `median`, and `max` aggregate slices into a
+   `[224,224]` image; they discard the slice dimension. The MTL dataset accepts
+   a single image as depth one, but that is not equivalent to a full slice
+   stack.
+
+5. **Run preparation and training in order.** After checking outputs and
+   labels, a convenience command is:
+
+   ```powershell
+   py -3 -m models.mtl_framework.run_pipeline --stage all --stack-method stack --image-size 224 --context-mode csv_labels --epochs 1 --batch-size 1
+   ```
+
+   The runner previews before exporting, exports before stacking, then starts
+   training. Training creates deterministic patient-disjoint train/eval/test
+   splits (default 70/15/15), evaluates validation loss each epoch, and
+   evaluates test loss once at the end. Adjust with `--train-fraction`,
+   `--eval-fraction`, and `--test-fraction`; fractions must be positive and sum
+   to one. At least three unique patients are required. The dataset enforces
+   one row per patient, and the checkpoint records split sizes and seed (not
+   patient identifiers). The runner
+   aborts on missing inputs, unsupported repository API signatures, absent
+   manifests, missing volumes, non-finite loss, and conflicting outputs; it
+   does not silently skip failed series. Existing output paths are refused by
+   default. Only pass `--confirm-overwrite` after explicitly reviewing and
+   authorizing writes to those paths.
+
+   For an individual process API call in a Python script, use the repository
+   functions rather than `python -m process.data`:
+
+   ```python
+   from pathlib import Path
+   from process import preview, extract, stack_patient_volumes
+
+   source = Path("data/DICOM")
+   exported = Path("data/prepared/case-06")
+   labels = Path("data/labels.csv")
+   preview(source_root=source)
+   extract(source_root=source, output_root=exported,
+           mode="dicom_png", group_by_series=True)
+   stack_patient_volumes(
+       manifest_csv=exported / "T1_TSE_SAG" / "manifest.csv",
+       labels_csv=labels,
+       output_root=Path("data/prepared/stack/T1_TSE_SAG"),
+       method="stack",
+       image_size=224,
+   )
+   ```
+
+   Verify these keyword names against the installed checkout's function
+   signatures before running this example. The provided CLI inspects function
+   signatures and maps known parameter names; unsupported required parameters
+   produce an explicit error before calling that API. The root README may
+   reference `python -m process.data`, but this checkout has no
+   `process/data.py`; use the actual APIs `process.preview`,
+   `process.extract`, and `process.stack_patient_volumes`.
+
+### Mandatory technical limitations
+
+1. PNG export applies independent per-slice min-max normalization. It is **not
+   a lossless intensity export**.
+2. PNG stacking does **not preserve DICOM spatial orientation or perform
+   spatial registration**. The resulting `volume.pt` files are **not
+   automatically co-registered multimodal MRI volumes**. This MTL scaffold
+   selects each input series' center slice independently; do not interpret
+   those channels as anatomically aligned without a separately validated
+   registration and slice-matching workflow.
+3. If labels are generated with `process.build_labels`, an upstream feature
+   CSV is required. Never fabricate clinical features or infer diagnoses from
+   images; this repository does not supply clinical feature extraction.
+4. Although a root README may reference `python -m process.data`, this checkout
+   has no `process/data.py`. Use the actual Python APIs
+   `process.preview`, `process.extract`, and `process.stack_patient_volumes`.
+
+### MTL framework, data contract, and injection
+
+The package lives under `models/mtl_framework/`. `StackedLumbarDataset` reads
+the three center slices from
+`data/prepared/stack/{T1_TSE_SAG,T2_TSE_SAG,T2_TSE_TRA}/<PATIENT_ID>/volume.pt`,
+resizes them to `224x224`, and returns an image tensor `[3,224,224]`
+(batched `[B,3,224,224]`). This is explicitly a center-slice baseline, not a
+registered 3D multimodal model. `UNet2DBase` returns bottleneck features and a
+full-resolution decoded map `[B,base_channels,224,224]`.
+
+`data/labels.csv` must contain one unique row per `patient_id`. For
+`csv_labels` mode, include at least one of the allowlisted pre-imaging fields
+`age`, `symptom_duration_days`, `sex`, or `symptom_radicular`. Only fields
+actually present are encoded; missing features are not fabricated. The
+encoder reads only these allowlisted fields; morphology labels, masks,
+coordinates, zones, diagnosis, and image-derived fields remain targets and
+are not passed into the context encoder. `clinical_bert` mode instead
+requires `referral_note` or `pre_imaging_note`; post-scan radiology
+impressions are prohibited.
+
+Optional target columns are `segmentation_mask`,
+`coordinates_L1_L2` through `coordinates_L5_S1` (JSON normalized `(y,x)`),
+`detection_L1_L2` through `detection_L5_S1`,
+`morphology_L1_L2` through `morphology_L5_S1`, and `zone_L1_L2` through
+`zone_L5_S1`. Morphology classes are Normal, Bulge, Protrusion, Extrusion, and
+Sequestration. A generic `herniation` morphology label supervises binary
+detection only; more specific morphology targets must be present to supervise
+subtype classification. Explicit detection columns override detection derived
+from an available morphology annotation. These are supplied labels, not
+image-derived diagnoses. Zone labels
+are semicolon-delimited selections from Central, Left/Right Subarticular,
+Left/Right Foraminal, and Extraforaminal. Missing labels are masked. Binary
+detection supervision is derived only from a provided morphology annotation.
+
+`MultimodalUNetBackbone` receives instantiated `UNet2DBase` and
+`BaseContextEncoder` objects. `MultimodalMTLModel` receives a list of
+instantiated `BaseTask` objects, registers them in `nn.ModuleDict`, routes
+shared features, and aggregates uncertainty-weighted losses for supervised
+tasks. Segmentation uses masked cross-entropy plus Dice; location uses masked
+Smooth L1; pathology combines masked binary detection, morphology
+cross-entropy, and axial-zone BCE-with-logits.
+
+ClinicalBERT loading defaults to `local_files_only=True`; cache its weights
+before running. The split is patient-disjoint and reproducible, but it is not
+stratified and the runner does not report task-specific metrics beyond loss.
+Inspect split sizes and class balance before interpreting results. Model
+outputs and checkpoints require research governance and are not appropriate
+for clinical decision making.
