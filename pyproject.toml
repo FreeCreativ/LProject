@@ -1,0 +1,16 @@
+[project]
+name = "lproject"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastexcel>=0.21.0",
+    "ipykernel>=7.4.0",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "polars>=2.1.0",
+    "pydicom>=3.0.2",
+    "torch>=2.15.0",
+    "transformers>=5.23.0",
+]

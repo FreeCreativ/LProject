@@ -155,8 +155,8 @@ Package-scoped diagrams for every MTL package/folder are indexed in
    series independently; matching anatomy across channels is not guaranteed.
 4. **Patient-level evaluation:** Rows for one patient must remain within one
    split. The implemented runner uses seeded 70/15/15 patient-disjoint
-   train/eval/test subsets. The synthetic single-sample smoke test skips these
-   splits; it is not model evaluation.
+   train/eval/test subsets. Training requires a real, non-empty manifest and
+   referenced image files; missing inputs fail instead of generating samples.
 5. **Current checkout:** The diagram's `process.*` preparation components are
    intended repository dependencies, not present files in the inspected
    checkout. Run `python -m models.mtl_framework.run_pipeline --stage preview`

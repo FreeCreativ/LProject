@@ -43,6 +43,16 @@ lumbar_spine_mtl_2d/
 │       ├── segmentation_task.py
 │       ├── localization_task.py
 │       └── pathology_task.py
+├── process/
+│   ├── __init__.py
+│   ├── dcm.py
+│   ├── extract.py
+│   ├── inventory.py
+│   ├── patterns.py
+│   ├── png.py
+│   ├── records.py
+│   ├── results.py
+│   └── walk.py
 ├── main.py
 ├── requirements.txt
 └── README.md
@@ -53,7 +63,7 @@ package `__init__.py`. `MultimodalUNetBackbone` and `MultimodalMTLModel` take
 their collaborators as constructor arguments, so encoders and tasks can be
 replaced without editing the shared architecture.
 
-## Setup and smoke run
+## Setup and training
 
 Use Python 3.10–3.12 with the pinned dependencies in an isolated
 environment:
@@ -65,11 +75,8 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-When `data/labels.csv` is absent, `main.py` uses one deterministic synthetic
-sample to exercise model shapes, masked-loss behavior, optimizer wiring, and
-JSON formatting. A single synthetic sample cannot form disjoint subsets, so
-the notebook/demo explicitly skips the split in this smoke-test-only path.
-With real rows, `main.py` creates reproducible patient-disjoint 70/15/15
+`main.py` requires a real `data/labels.csv` manifest and fails explicitly if
+it is absent or empty. It creates reproducible patient-disjoint 70/15/15
 train/eval/test sets, evaluates loss after training and on the held-out test
 set, and requires at least three distinct patients. This one-epoch example is
 not a validated training recipe.
@@ -121,6 +128,86 @@ Keep all rows for one patient in a single train/validation/test partition.
 Fit any data-dependent preprocessing using the training partition only.
 This scaffold uses fixed numeric/categorical mappings and does not use a
 post-scan outcome to construct context.
+
+## Dynamic sagittal/axial pathology workflow
+
+For variable production inputs, use `DynamicLumbarSpineDataset` and
+`DynamicViewPathologyModel`. This workflow accepts any number of sagittal and
+axial images per patient/disc level, including only one available view. It
+routes views using the manifest's `view` field or series metadata
+(`canonical_series`, `series_source`, or `series_description`); for DICOM
+files it can fall back to `ImageOrientationPatient`. Sagittal and axial
+images use separate encoders and pathology heads, and available view logits
+are combined for the final prediction.
+
+Use two relative-path CSVs instead of a fixed three-image row.
+`data/images.csv` has one row per image attached to a patient/disc case:
+
+```csv
+patient_id,disc_level,image_path,view
+0001,L3-L4,prepared/T1_TSE_SAG/0001_mid.png,sagittal
+0001,L3-L4,prepared/T1_TSE_TRA/0001_D3.png,axial
+0001,L3-L4,prepared/T2_TSE_TRA/0001_D3.png,axial
+0001,L4-L5,prepared/T1_TSE_SAG/0001_mid.png,sagittal
+0001,L4-L5,prepared/T1_TSE_TRA/0001_D4.png,axial
+```
+
+`data/pathology_labels.csv` has one row per patient and disc level:
+
+```csv
+patient_id,disc_level,lumbar_spinal_stenosis,disc_bulge,herniation
+0001,L3-L4,yes,no,yes
+0001,L4-L5,no,yes,no
+```
+
+Each label is binary (`yes`/`no`, `1`/`0`, or blank when unknown) and is
+predicted independently per disc level. Keep targets out of the image
+manifest. For an image representing one level, set `disc_level` or `disc_id`.
+A sagittal image may omit its level; it is then attached to every level found
+for that patient in the image/label manifests. Axial images must identify their
+disc level. DICOM exports with `patient_id`, `disc_id` (`D1`–`D5`),
+`canonical_series`, and `filename` can be used as the image manifest; `D1`–`D5`
+map to `L1-L2` through `L5-S1`, and the default image root is the manifest
+directory.
+
+Train with patient-disjoint splits:
+
+```powershell
+python train_dynamic.py `
+  --images-csv data/images.csv `
+  --labels-csv data/pathology_labels.csv `
+  --image-root data/prepared/mri `
+  --output checkpoints/lumbar_pathology.pt
+```
+
+If the image manifest points to source `.ima`/`.dcm` files instead of exported
+PNGs, set `--image-root data/mri`. The loader also resolves matching exported
+PNGs under `<image-root>/<canonical_series>/` when the source path is not found.
+
+Run inference on one new patient after training has created the checkpoint:
+
+```powershell
+python predict_mri.py `
+  --input data/mri/0001 `
+  --slice-numbers-csv "data/Slices Numbers.csv" `
+  --checkpoint checkpoints/lumbar_pathology.pt `
+  --output data/predictions/0001.json
+```
+
+`--input` must be a patient folder containing the sequence subfolders, or an
+exported series directory tree with patient-prefixed filenames. Raw axial DICOM
+series require the headerless slice-index CSV; already exported axial PNGs
+named `<PATIENT>_D3.png` through `<PATIENT>_D5.png` do not. Scores are written
+per supported level with the views used and are not calibrated diagnoses.
+Inference requires a checkpoint trained with `train_dynamic.py`; an untrained
+or synthetic checkpoint is not a valid predictor.
+
+At inference, build a batch with `collate_dynamic_views`, call the model with
+`views` and `view_masks`, then apply sigmoid to `logits` for the three
+pathology probabilities. Training requires labeled cases from at least three
+distinct patients. The current MRI files do not provide stenosis/bulge/
+herniation labels; supply independently reviewed labels before training.
+Predictions are research outputs, not clinical diagnoses.
 
 ## Selecting context mode
 
@@ -243,11 +330,30 @@ access-controlled storage and do not publish them.
    repository root instead of `data/DICOM` can change which component is
    interpreted as the patient ID. Preview results should report accepted and
    rejected DICOMs, detected patient IDs, and missing expected series
-   (`T1_TSE_SAG`, `T1_TSE_TRA`, `T2_TSE_SAG`, `T2_TSE_TRA`). No such counts can
-   be reported for this checkout because `process` and `data/DICOM` are
-   missing. The extractor's exact filename/extension filtering rules also
-   cannot be verified until `process/extract.py` is available; this guide does
-   not substitute guessed filters.
+   (`T1_TSE_SAG`, `T1_TSE_TRA`, `T2_TSE_SAG`, `T2_TSE_TRA`). The process
+   package is available in this checkout and scans `.dcm` and `.ima` files.
+   The documented `data/DICOM` source is not present here; the sample MRI
+   folders are under `data/mri`. To inventory each sample's actual series
+   folders, run `write_series_inventory(Path("data/mri"))`; it writes
+   `data/mri/sample_series_folders.csv`. To export only the mapped D3/D4/D5
+   slices from the transverse T1 and T2 series, pass the slice-index CSV:
+
+   ```python
+   from pathlib import Path
+   from process import extract
+
+   extract(
+       Path("data/mri"),
+       Path("data/prepared/mri"),
+       slice_numbers_csv=Path("data/Slices Numbers.csv"),
+   )
+   ```
+
+   The headerless slice CSV has columns `sample_id,D3_index,D4_index,D5_index`.
+   The transverse outputs are named like `0001_D3.png`; sagittal series are
+   extracted as before. The manifests include the corresponding `disc_id`.
+   Relative input and output paths remain relative in the extraction result and
+   manifest; source paths are relative to the MRI root.
 
 2. **Export grouped DICOM PNGs.** After verifying preview and confirming
    `data/prepared/case-06/` does not already exist:

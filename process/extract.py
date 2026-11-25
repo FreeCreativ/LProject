@@ -1,0 +1,422 @@
+"""DICOM preview and extraction pipeline with per-series grouping."""
+
+from __future__ import annotations
+
+import csv
+import re
+import shutil
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Dict, List, Literal, Optional, Sequence, Tuple, Union
+
+from process.dcm import read_dicom, read_dicom_header
+from process.patterns import PatternSet
+from process.png import save_png
+from process.records import CSV_HEADER, ImageRecord, build_record
+from process.results import ExtractResult, PreviewSummary
+from process.walk import iter_files, iter_files_with_reason
+
+DEFAULT_SERIES_PATTERNS: Dict[str, str] = {
+    "T1_TSE_SAG": r"^T1_TSE_SAG",
+    "T1_TSE_TRA": r"^T1_TSE_TRA",
+    "T2_TSE_SAG": r"^T2_TSE_SAG",
+    "T2_TSE_TRA": r"^T2_TSE_TRA",
+}
+
+
+def _patient_id(rel_parts: Sequence[str], index: Optional[int]) -> str:
+    if index is not None and 0 <= index < len(rel_parts):
+        part = rel_parts[index]
+        if part.isdigit():
+            return part.zfill(4) if len(part) < 4 else part
+        return part or "_"
+
+    for part in rel_parts:
+        if part.isdigit():
+            return part.zfill(4) if len(part) < 4 else part
+    return "_"
+
+
+def _classify_series(
+    folder_name: str, compiled: Dict[str, re.Pattern[str]]
+) -> Optional[str]:
+    for canonical, pattern in compiled.items():
+        if pattern.search(folder_name):
+            return canonical
+    return None
+
+
+def _write_records_csv(path: Path, records: Sequence[ImageRecord]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=CSV_HEADER)
+        writer.writeheader()
+        for record in records:
+            writer.writerow(record.to_dict())
+
+
+def _compiled_series(
+    group_by_series: bool, series_patterns: Optional[Dict[str, str]]
+) -> Optional[Dict[str, re.Pattern[str]]]:
+    if not group_by_series:
+        return None
+    catalog = series_patterns or DEFAULT_SERIES_PATTERNS
+    return {
+        name: re.compile(pattern, re.IGNORECASE)
+        for name, pattern in catalog.items()
+    }
+
+
+def _read_slice_numbers(path: Union[str, Path]) -> Dict[str, Dict[str, int]]:
+    """Read rows containing sample ID, then the D3, D4, and D5 slice indices."""
+    csv_path = Path(path).expanduser().resolve()
+    if not csv_path.is_file():
+        raise FileNotFoundError(csv_path)
+
+    slice_numbers: Dict[str, Dict[str, int]] = {}
+    with csv_path.open(newline="", encoding="utf-8-sig") as file:
+        for line_number, row in enumerate(csv.reader(file), start=1):
+            if not row or all(not value.strip() for value in row):
+                continue
+            if len(row) != 4:
+                raise ValueError(
+                    f"{csv_path}:{line_number}: expected 4 columns, got {len(row)}"
+                )
+            try:
+                sample_id = str(int(row[0].strip())).zfill(4)
+                indices = [int(value.strip()) for value in row[1:]]
+            except ValueError as exc:
+                raise ValueError(
+                    f"{csv_path}:{line_number}: sample ID and slice indices "
+                    "must be integers"
+                ) from exc
+            if any(index < 1 for index in indices):
+                raise ValueError(
+                    f"{csv_path}:{line_number}: slice indices must be positive"
+                )
+            if sample_id in slice_numbers:
+                raise ValueError(
+                    f"{csv_path}:{line_number}: duplicate sample ID {sample_id}"
+                )
+            slice_numbers[sample_id] = dict(zip(("D3", "D4", "D5"), indices))
+    return slice_numbers
+
+
+def _slice_index(path: Path) -> Optional[int]:
+    match = re.search(r"_(\d+)$", path.stem)
+    return int(match.group(1)) if match else None
+
+
+def preview(
+    root: Union[str, Path],
+    *,
+    folder: Optional[str] = None,
+    paths_include: Tuple[str, ...] = (),
+    paths_exclude: Tuple[str, ...] = (),
+    patient_id_from_path: Optional[int] = None,
+    group_by_series: bool = True,
+    series_patterns: Optional[Dict[str, str]] = None,
+    max_samples_listed: int = 10,
+    verbose_print: bool = True,
+) -> PreviewSummary:
+    """Scan DICOM inputs and report accepted/rejected files without writing."""
+    root_path = Path(root).expanduser()
+    if not root_path.is_dir():
+        raise NotADirectoryError(root_path)
+
+    started = time.perf_counter()
+    patterns = PatternSet(
+        folder=folder,
+        paths_include=paths_include,
+        paths_exclude=paths_exclude,
+    ).compile()
+    compiled_series = _compiled_series(group_by_series, series_patterns)
+
+    scanned = 0
+    accepted_files: List[Path] = []
+    rejected_files: List[Path] = []
+    rejection_reasons: Dict[str, int] = {}
+    series_totals: Dict[str, int] = {}
+    folder_to_series: Dict[Tuple[str, str], int] = {}
+    unmatched_folders: Dict[str, int] = {}
+    by_sample: Dict[str, set[str]] = {}
+
+    for path, accepted, reason in iter_files_with_reason(root_path, patterns):
+        scanned += 1
+        if not accepted:
+            rejected_files.append(path)
+            rejection_reasons[reason] = rejection_reasons.get(reason, 0) + 1
+            continue
+
+        parent = path.parent.name
+        if compiled_series is not None:
+            canonical = _classify_series(parent, compiled_series)
+            if canonical is None:
+                unmatched_folders[parent] = unmatched_folders.get(parent, 0) + 1
+                reason = f"unmatched series folder: {parent!r}"
+                rejection_reasons[reason] = rejection_reasons.get(reason, 0) + 1
+                rejected_files.append(path)
+                continue
+            key = (parent, canonical)
+            folder_to_series[key] = folder_to_series.get(key, 0) + 1
+            series_label = canonical
+        else:
+            series_label = parent
+
+        series_totals[series_label] = series_totals.get(series_label, 0) + 1
+        relative_parts = path.relative_to(root_path).parts
+        sample = _patient_id(relative_parts, patient_id_from_path)
+        by_sample.setdefault(sample, set()).add(series_label)
+        accepted_files.append(path)
+
+    elapsed = time.perf_counter() - started
+    expected = set(compiled_series) if compiled_series else set()
+    complete = (
+        sum(1 for seen in by_sample.values() if seen >= expected) if expected else 0
+    )
+    incomplete = len(by_sample) - complete if expected else 0
+
+    summary = PreviewSummary(
+        root=root_path,
+        elapsed_seconds=elapsed,
+        scanned=scanned,
+        accepted=len(accepted_files),
+        rejected=len(rejected_files),
+        patients=len(by_sample),
+        series_totals=series_totals,
+        folder_to_series=folder_to_series,
+        unmatched_folders=unmatched_folders,
+        rejection_reasons=rejection_reasons,
+        samples=sorted(by_sample),
+        complete_samples=complete,
+        incomplete_samples=incomplete,
+        accepted_files=accepted_files,
+        rejected_files=rejected_files,
+    )
+    if verbose_print:
+        summary.print_report(max_samples_listed=max_samples_listed)
+    return summary
+
+
+def extract(
+    root: Union[str, Path],
+    out: Union[str, Path],
+    *,
+    folder: Optional[str] = None,
+    paths_include: Tuple[str, ...] = (),
+    paths_exclude: Tuple[str, ...] = (),
+    patient_id_from_path: Optional[int] = None,
+    keep_rel_path: bool = False,
+    mode: Literal["dicom_png", "copy"] = "dicom_png",
+    group_by_series: bool = True,
+    series_patterns: Optional[Dict[str, str]] = None,
+    series_manifest_name: str = "manifest.csv",
+    combined_manifest_name: str = "manifest.csv",
+    slice_numbers_csv: Optional[Union[str, Path]] = None,
+    write_manifests: bool = True,
+    verbose: bool = False,
+) -> ExtractResult:
+    """Extract DICOM files and write manifests.
+
+    With ``slice_numbers_csv``, the headerless CSV must contain sample ID,
+    D3 slice index, D4 slice index, and D5 slice index. Those selections apply
+    to T1_TSE_TRA and T2_TSE_TRA only; other series retain all matching files.
+    """
+    if mode not in ("dicom_png", "copy"):
+        raise ValueError(f"unsupported extraction mode: {mode!r}")
+
+    root_path = Path(root).expanduser()
+    output_path = Path(out).expanduser()
+    if not root_path.is_dir():
+        raise NotADirectoryError(root_path)
+    slice_numbers = (
+        _read_slice_numbers(slice_numbers_csv)
+        if slice_numbers_csv is not None
+        else None
+    )
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    patterns = PatternSet(
+        folder=folder,
+        paths_include=paths_include,
+        paths_exclude=paths_exclude,
+    ).compile()
+    compiled_series = _compiled_series(group_by_series, series_patterns)
+    selection_series = (
+        _compiled_series(True, series_patterns) if slice_numbers is not None else None
+    )
+
+    saved = copied = failed = 0
+    errors: List[Tuple[Path, str]] = []
+    series_counts: Dict[str, int] = {}
+    records: List[ImageRecord] = []
+    manifest_paths: List[Path] = []
+    used_destinations: set[Path] = set()
+    started = time.perf_counter()
+
+    sources = list(iter_files(root_path, patterns))
+    extraction_plan: List[Tuple[Path, Optional[str]]] = []
+    expected_by_folder: Dict[Path, Tuple[str, Dict[str, int]]] = {}
+    found_by_folder: Dict[Path, set[str]] = defaultdict(set)
+    for source in sources:
+        relative_parts = source.relative_to(root_path).parts
+        sample_id = _patient_id(relative_parts, patient_id_from_path)
+        selected_series = (
+            _classify_series(source.parent.name, selection_series)
+            if selection_series is not None
+            else None
+        )
+        if selected_series not in ("T1_TSE_TRA", "T2_TSE_TRA"):
+            extraction_plan.append((source, None))
+            continue
+
+        assert slice_numbers is not None
+        indices = slice_numbers.get(sample_id)
+        if indices is None:
+            expected_by_folder.setdefault(source.parent, (sample_id, {}))
+            continue
+
+        expected_by_folder.setdefault(source.parent, (sample_id, indices))
+        image_index = _slice_index(source)
+        if image_index is None:
+            continue
+        for disc_level, selected_index in indices.items():
+            if image_index == selected_index:
+                extraction_plan.append((source, disc_level))
+                found_by_folder[source.parent].add(disc_level)
+
+    for series_folder, (sample_id, indices) in expected_by_folder.items():
+        if not indices:
+            errors.append(
+                (series_folder, f"no slice-number row for sample {sample_id!r}")
+            )
+            failed += 1
+            continue
+        for disc_level, selected_index in indices.items():
+            if disc_level not in found_by_folder[series_folder]:
+                errors.append(
+                    (
+                        series_folder,
+                        f"missing {disc_level} slice index {selected_index}",
+                    )
+                )
+                failed += 1
+
+    for source, disc_level in extraction_plan:
+        try:
+            relative_parts = source.relative_to(root_path).parts
+            relative_dir = Path(*relative_parts[:-1])
+            relative_source = str(source.relative_to(root_path))
+            stem = source.stem
+            patient_id = _patient_id(relative_parts, patient_id_from_path)
+
+            if compiled_series is not None:
+                canonical = _classify_series(source.parent.name, compiled_series)
+                if canonical is None:
+                    raise ValueError(
+                        f"no series pattern matched parent folder "
+                        f"{source.parent.name!r}"
+                    )
+                if disc_level is not None:
+                    suffix = ".png" if mode == "dicom_png" else source.suffix
+                    destination_name = f"{patient_id}_{disc_level}{suffix}"
+                else:
+                    destination_name = (
+                        f"{patient_id}_{stem}.png"
+                        if mode == "dicom_png"
+                        else f"{patient_id}_{source.name}"
+                    )
+                destination = output_path / canonical / destination_name
+            else:
+                canonical = source.parent.name
+                if keep_rel_path:
+                    destination_dir = output_path / relative_dir
+                else:
+                    destination_dir = (
+                        output_path / patient_id / source.parent.name
+                        if patient_id != "_"
+                        else output_path / source.parent.name
+                    )
+                if disc_level is not None:
+                    suffix = ".png" if mode == "dicom_png" else source.suffix
+                    destination = (
+                        destination_dir / f"{patient_id}_{disc_level}{suffix}"
+                    )
+                else:
+                    destination = (
+                        destination_dir / f"{stem}.png"
+                        if mode == "dicom_png"
+                        else destination_dir / source.name
+                    )
+
+            if destination in used_destinations:
+                raise ValueError(f"destination collision at {destination}")
+            used_destinations.add(destination)
+
+            if mode == "copy":
+                dataset = read_dicom_header(source)
+                pixels = None
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, destination)
+                copied += 1
+            else:
+                dataset, pixels = read_dicom(source)
+                save_png(pixels, destination)
+                saved += 1
+
+            records.append(
+                build_record(
+                    dataset,
+                    pixels,
+                    dicom_root=str(root_path),
+                    source=relative_source,
+                    canonical_series=canonical,
+                    series_source=source.parent.name,
+                    patient_id=patient_id,
+                    filename=destination.name,
+                    size_bytes=destination.stat().st_size,
+                    disc_id=(
+                        f"{patient_id}_{disc_level}"
+                        if disc_level is not None
+                        else None
+                    ),
+                )
+            )
+            if compiled_series is not None:
+                series_counts[canonical] = series_counts.get(canonical, 0) + 1
+            if verbose:
+                print(f"[{mode}] {source}  ->  {destination}")
+        except Exception as exc:
+            failed += 1
+            errors.append((source, f"{type(exc).__name__}: {exc}"))
+            if verbose:
+                print(f"[FAIL] {source}  {type(exc).__name__}: {exc}")
+
+    if write_manifests and records:
+        if compiled_series is not None:
+            for canonical in sorted(series_counts):
+                series_records = [
+                    record
+                    for record in records
+                    if record.canonical_series == canonical
+                ]
+                manifest = output_path / canonical / series_manifest_name
+                _write_records_csv(manifest, series_records)
+                manifest_paths.append(manifest)
+
+        combined_manifest = output_path / combined_manifest_name
+        _write_records_csv(combined_manifest, records)
+        manifest_paths.append(combined_manifest)
+
+    return ExtractResult(
+        root=root_path,
+        out_root=output_path,
+        saved=saved,
+        failed=failed,
+        copied=copied,
+        errors=errors,
+        elapsed_seconds=time.perf_counter() - started,
+        series_counts=series_counts,
+        manifest_paths=manifest_paths,
+    )

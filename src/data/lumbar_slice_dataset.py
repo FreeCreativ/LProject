@@ -20,8 +20,7 @@ class LumbarSpine2DDataset(Dataset):
 
     The CSV is one row per patient/level-matched slice triplet. Its target
     columns are used only to populate ``targets``; context is constructed from
-    a strict pre-imaging allowlist. If the manifest is absent, a deterministic
-    synthetic sample can be enabled for smoke tests.
+    a strict pre-imaging allowlist.
     """
 
     LEVELS = ("L1-L2", "L2-L3", "L3-L4", "L4-L5", "L5-S1")
@@ -66,17 +65,14 @@ class LumbarSpine2DDataset(Dataset):
         context_mode: Literal["clinical_bert", "csv_labels"] = "csv_labels",
         image_size: Tuple[int, int] = (256, 256),
         manifest_name: str = "labels.csv",
-        allow_synthetic_fallback: bool = True,
     ) -> None:
-        """Initialize the dataset and load the optional CSV manifest.
+        """Initialize the dataset and load its required CSV manifest.
 
         Args:
             data_dir: Directory containing the CSV and referenced image files.
             context_mode: Select referral-note text or structured safe fields.
             image_size: Output image height and width.
             manifest_name: CSV file name relative to ``data_dir``.
-            allow_synthetic_fallback: Permit one synthetic example if the CSV
-                is missing. Disable this for real training or evaluation.
         """
         if context_mode not in ("clinical_bert", "csv_labels"):
             raise ValueError(f"Unsupported context_mode: {context_mode}")
@@ -87,37 +83,30 @@ class LumbarSpine2DDataset(Dataset):
         self.context_mode = context_mode
         self.image_size = image_size
         self.manifest_path = self.data_dir / manifest_name
-        self.synthetic = not self.manifest_path.is_file()
-        self.rows: List[Dict[str, str]] = []
-        if self.synthetic:
-            if not allow_synthetic_fallback:
-                raise FileNotFoundError(f"Manifest not found: {self.manifest_path}")
-        else:
-            with self.manifest_path.open("r", encoding="utf-8-sig", newline="") as stream:
-                self.rows = list(csv.DictReader(stream))
-            if not self.rows:
-                raise ValueError(f"Manifest contains no samples: {self.manifest_path}")
+        if not self.manifest_path.is_file():
+            raise FileNotFoundError(f"Manifest not found: {self.manifest_path}")
+        with self.manifest_path.open("r", encoding="utf-8-sig", newline="") as stream:
+            self.rows = list(csv.DictReader(stream))
+        if not self.rows:
+            raise ValueError(f"Manifest contains no samples: {self.manifest_path}")
 
         self.context_feature_names = self._get_context_feature_names()
         self.context_dim = len(self.context_feature_names)
 
     def __len__(self) -> int:
-        """Return the number of manifest rows or one synthetic example."""
-        return len(self.rows) if not self.synthetic else 1
+        """Return the number of manifest rows."""
+        return len(self.rows)
 
     def __getitem__(self, index: int) -> Dict[str, Any]:
         """Return a sample with image, context, and independently masked targets.
 
         Args:
-            index: Row index in the manifest, or zero for synthetic data.
+            index: Row index in the manifest.
 
         Returns:
             A dictionary containing ``image`` [3,H,W], ``context``, and
             ``targets``. Missing labels use an ignore index or NaN.
         """
-        if self.synthetic:
-            return self._synthetic_sample()
-
         row = self.rows[index]
         image = torch.stack(
             [
@@ -243,29 +232,6 @@ class LumbarSpine2DDataset(Dataset):
         return torch.nn.functional.interpolate(
             image_tensor, size=self.image_size, mode="bilinear", align_corners=False
         )[0, 0]
-
-    def _synthetic_sample(self) -> Dict[str, Any]:
-        """Create a stable synthetic sample for setup and shape smoke tests."""
-        generator = torch.Generator().manual_seed(7)
-        height, width = self.image_size
-        context: Any
-        if self.context_mode == "clinical_bert":
-            context = "Low back pain with radicular symptoms; referred for lumbar MRI."
-        else:
-            context = torch.zeros(self.context_dim, dtype=torch.float32)
-        return {
-            "image": torch.rand((3, height, width), generator=generator),
-            "context": context,
-            "targets": {
-                "segmentation": torch.zeros((height, width), dtype=torch.long),
-                "coordinates": torch.full((len(self.LEVELS), 2), 0.5),
-                "pathology": {
-                    "morphology": torch.zeros((len(self.LEVELS),), dtype=torch.long),
-                    "zones": torch.zeros((len(self.LEVELS), len(self.ZONE_CLASSES))),
-                },
-            },
-            "patient_id": "synthetic-smoke-test",
-        }
 
     @staticmethod
     def _to_float(value: Optional[str]) -> float:
