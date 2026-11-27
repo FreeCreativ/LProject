@@ -6,9 +6,11 @@ from typing import Any, Dict, Optional
 
 import torch
 from torch import Tensor, nn
+from monai.networks.nets import UNet
 
 from ..tasks import LumbarPathologyPresenceTask
-from .unet_2d_base import UNet2DBase
+
+MODEL_ARCHITECTURE_VERSION = "monai-1.6.2"
 
 
 class DynamicViewPathologyModel(nn.Module):
@@ -19,12 +21,23 @@ class DynamicViewPathologyModel(nn.Module):
         if base_channels < 1:
             raise ValueError("base_channels must be positive.")
         embedding_dim = base_channels * 16
+        channels = tuple(base_channels * (2**index) for index in range(5))
         self.encoders = nn.ModuleDict(
             {
-                "sagittal": UNet2DBase(in_channels=1, base_channels=base_channels),
-                "axial": UNet2DBase(in_channels=1, base_channels=base_channels),
+                view: UNet(
+                    spatial_dims=2,
+                    in_channels=1,
+                    out_channels=embedding_dim,
+                    channels=channels,
+                    strides=(2, 2, 2, 2),
+                    num_res_units=2,
+                    norm="INSTANCE",
+                )
+                for view in ("sagittal", "axial")
             }
         )
+        self.embedding_dim = embedding_dim
+        self.architecture_version = MODEL_ARCHITECTURE_VERSION
         self.pathology_task = LumbarPathologyPresenceTask(embedding_dim)
 
     def forward(
@@ -44,6 +57,11 @@ class DynamicViewPathologyModel(nn.Module):
                     f"{view} images must have shape [B,N,1,H,W], "
                     f"got {tuple(images.shape)}"
                 )
+            if any(dimension % 16 for dimension in images.shape[-2:]):
+                raise ValueError(
+                    "MONAI U-Net image height and width must be divisible by 16, "
+                    f"got {tuple(images.shape[-2:])}."
+                )
             if mask.shape != images.shape[:2]:
                 raise ValueError(
                     f"{view} mask shape {tuple(mask.shape)} does not match "
@@ -55,8 +73,8 @@ class DynamicViewPathologyModel(nn.Module):
             if torch.any(present):
                 batch_size, count = images.shape[:2]
                 flattened = images.reshape(batch_size * count, *images.shape[2:])
-                bottleneck, _ = self.encoders[view](flattened)
-                encoded = bottleneck.mean(dim=(-2, -1)).reshape(
+                encoded_map = self.encoders[view](flattened)
+                encoded = encoded_map.mean(dim=(-2, -1)).reshape(
                     batch_size, count, -1
                 )
                 weights = mask.to(dtype=encoded.dtype).unsqueeze(-1)
@@ -64,8 +82,7 @@ class DynamicViewPathologyModel(nn.Module):
                     dim=1
                 ).clamp_min(1.0)
             else:
-                embedding_dim = self.encoders[view].base_channels * 16
-                embedding = images.new_zeros((images.shape[0], embedding_dim))
+                embedding = images.new_zeros((images.shape[0], self.embedding_dim))
             features[f"{view}_embedding"] = embedding
 
         view_presence_tensor = torch.stack(view_presence, dim=1)

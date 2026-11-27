@@ -65,15 +65,24 @@ replaced without editing the shared architecture.
 
 ## Setup and training
 
-Use Python 3.10–3.12 with the pinned dependencies in an isolated
-environment:
+Use the project Python version and locked dependencies in an isolated
+environment. The primary dynamic sagittal/axial models use the MONAI 1.6.2
+2D U-Net implementation:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python main.py
+uv sync
+uv run python train_dynamic.py `
+  --images-csv data/images.csv `
+  --labels-csv data/pathology_labels.csv `
+  --image-root data/prepared/mri `
+  --output checkpoints/lumbar_pathology.pt
 ```
+
+`requirements.txt` also pins MONAI 1.6.2 for pip-based installations. The
+dynamic model uses separate MONAI U-Nets for sagittal and axial inputs and
+globally pools each image's feature map before view-level pathology prediction.
+The MONAI model architecture is checkpointed as `monai-1.6.2`; checkpoints
+created with the earlier custom U-Net are incompatible and must be retrained.
 
 `main.py` requires a real `data/labels.csv` manifest and fails explicitly if
 it is absent or empty. It creates reproducible patient-disjoint 70/15/15
@@ -170,7 +179,8 @@ disc level. DICOM exports with `patient_id`, `disc_id` (`D1`–`D5`),
 map to `L1-L2` through `L5-S1`, and the default image root is the manifest
 directory.
 
-Train with patient-disjoint splits:
+Train with patient-disjoint splits (image dimensions should be divisible by 16
+for the MONAI U-Net downsampling path):
 
 ```powershell
 python train_dynamic.py `

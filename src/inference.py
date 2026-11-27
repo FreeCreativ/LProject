@@ -15,7 +15,10 @@ from src.data.dynamic_lumbar_dataset import (
     DynamicLumbarSpineDataset,
     collate_dynamic_views,
 )
-from src.models.dynamic_view_model import DynamicViewPathologyModel
+from src.models.dynamic_view_model import (
+    MODEL_ARCHITECTURE_VERSION,
+    DynamicViewPathologyModel,
+)
 
 _SUPPORTED_SUFFIXES = {".dcm", ".ima", ".png", ".jpg", ".jpeg", ".npy"}
 _DISC_BY_INDEX = {3: "L3-L4", 4: "L4-L5", 5: "L5-S1"}
@@ -208,6 +211,12 @@ def predict_mri(
     checkpoint = torch.load(
         checkpoint_file, map_location=selected_device, weights_only=True
     )
+    if checkpoint.get("architecture_version") != MODEL_ARCHITECTURE_VERSION:
+        raise ValueError(
+            "Checkpoint architecture is missing or incompatible with the current "
+            f"MONAI model ({MODEL_ARCHITECTURE_VERSION}); retrain with the current "
+            "project before running inference."
+        )
     pathology_labels = tuple(checkpoint.get("pathology_labels", ()))
     if pathology_labels != DynamicLumbarSpineDataset.PATHOLOGY_LABELS:
         raise ValueError(

@@ -16,6 +16,7 @@ from src import (
     DynamicViewPathologyModel,
     collate_dynamic_views,
 )
+from src.models.dynamic_view_model import MODEL_ARCHITECTURE_VERSION
 
 
 def _split_sizes(count: int) -> Tuple[int, int, int]:
@@ -178,6 +179,7 @@ def main() -> None:
             torch.save(
                 {
                     "model_state_dict": model.state_dict(),
+                    "architecture_version": MODEL_ARCHITECTURE_VERSION,
                     "base_channels": args.base_channels,
                     "image_size": args.image_size,
                     "pathology_labels": list(DynamicLumbarSpineDataset.PATHOLOGY_LABELS),
