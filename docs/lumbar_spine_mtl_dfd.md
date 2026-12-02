@@ -44,7 +44,7 @@ flowchart LR
     end
 
     %% Data ingest and MTL
-    subgraph MTL["B. MTL training / inference · models/mtl_framework"]
+    subgraph MTL["B. Archived MTL workflow · unused/models/mtl_framework"]
         Dataset["StackedLumbarDataset<br/>center 2D slice per series<br/>resize to 224 × 224<br/>image [B,3,224,224]"]
         Split["Patient-disjoint split<br/>train / eval / test<br/>seeded, 70 / 15 / 15"]
         ImageEncoder["UNet2DBase<br/>bottleneck + decoded map<br/>[B,C,224,224]"]
@@ -159,7 +159,8 @@ Package-scoped diagrams for every MTL package/folder are indexed in
    referenced image files; missing inputs fail instead of generating samples.
 5. **Current checkout:** The diagram's `process.*` preparation components are
    intended repository dependencies, not present files in the inspected
-   checkout. Run `python -m models.mtl_framework.run_pipeline --stage preview`
+   checkout. The archived runner is available as
+   `python -m unused.models.mtl_framework.run_pipeline --stage preview`
    only after obtaining the repository revision that contains the actual
    `process` package and the configured local inputs.
 
@@ -171,5 +172,5 @@ Package-scoped diagrams for every MTL package/folder are indexed in
 | PNG export + manifests | `data/prepared/case-06/` |
 | Patient labels | `data/labels.csv` |
 | Series volume stacks | `data/prepared/stack/<SERIES>/<PATIENT_ID>/volume.pt` |
-| MTL implementation | `models/mtl_framework/` |
+| Archived MTL implementation | `unused/models/mtl_framework/` |
 | Default model checkpoint | `checkpoints/lumbar_mtl.pt` |

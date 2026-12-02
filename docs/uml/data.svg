@@ -13,7 +13,7 @@
     </style>
   </defs>
   <rect class="bg" width="1000" height="620"/>
-  <text class="title" x="42" y="58">UML — models.mtl_framework.data</text>
+  <text class="title" x="42" y="58">UML — unused.models.mtl_framework.data</text>
   <rect class="parent" x="355" y="110" width="290" height="82"/>
   <text class="st" x="500" y="133">&lt;&lt;torch.utils.data&gt;&gt;</text>
   <text class="head" x="500" y="163">Dataset</text>

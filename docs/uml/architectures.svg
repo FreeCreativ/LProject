@@ -13,7 +13,7 @@
     </style>
   </defs>
   <rect class="bg" width="1450" height="920"/>
-  <text class="title" x="42" y="58">UML — models.mtl_framework.architectures</text>
+  <text class="title" x="42" y="58">UML — unused.models.mtl_framework.architectures</text>
   <text class="sub" x="44" y="86">Composition relationships show dependency injection at construction time.</text>
 
   <rect class="box" x="60" y="160" width="300" height="170"/>

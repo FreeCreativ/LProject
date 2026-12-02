@@ -330,7 +330,7 @@ access-controlled storage and do not publish them.
 1. **Validate paths, then preview first.** From the root, run:
 
    ```powershell
-   py -3 -m models.mtl_framework.run_pipeline --stage preview
+   py -3 -m unused.models.mtl_framework.run_pipeline --stage preview
    ```
 
    This checks the configured relative paths and then calls the repository's
@@ -369,7 +369,7 @@ access-controlled storage and do not publish them.
    `data/prepared/case-06/` does not already exist:
 
    ```powershell
-   py -3 -m models.mtl_framework.run_pipeline --stage export
+   py -3 -m unused.models.mtl_framework.run_pipeline --stage export
    ```
 
    The runner invokes the repository `process.extract` with
@@ -403,7 +403,7 @@ access-controlled storage and do not publish them.
    export has its own manifest. Then run:
 
    ```powershell
-   py -3 -m models.mtl_framework.run_pipeline --stage stack --stack-method stack --image-size 224
+   py -3 -m unused.models.mtl_framework.run_pipeline --stage stack --stack-method stack --image-size 224
    ```
 
    The runner invokes `process.stack_patient_volumes` separately for each
@@ -430,7 +430,7 @@ access-controlled storage and do not publish them.
    labels, a convenience command is:
 
    ```powershell
-   py -3 -m models.mtl_framework.run_pipeline --stage all --stack-method stack --image-size 224 --context-mode csv_labels --epochs 1 --batch-size 1
+   py -3 -m unused.models.mtl_framework.run_pipeline --stage all --stack-method stack --image-size 224 --context-mode csv_labels --epochs 1 --batch-size 1
    ```
 
    The runner previews before exporting, exports before stacking, then starts
@@ -496,7 +496,9 @@ access-controlled storage and do not publish them.
 
 ### MTL framework, data contract, and injection
 
-The package lives under `models/mtl_framework/`. `StackedLumbarDataset` reads
+The archived package lives under `unused/models/mtl_framework/` and is
+available only for reference; the active dynamic workflow is under `src/`.
+`StackedLumbarDataset` reads
 the three center slices from
 `data/prepared/stack/{T1_TSE_SAG,T2_TSE_SAG,T2_TSE_TRA}/<PATIENT_ID>/volume.pt`,
 resizes them to `224x224`, and returns an image tensor `[3,224,224]`

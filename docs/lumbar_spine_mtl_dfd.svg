@@ -97,7 +97,7 @@
   <text class="body" x="1472" y="377">Preparation is intended; it has not run in this checkout.</text>
 
   <rect class="lane" x="34" y="462" width="1732" height="475" rx="18"/>
-  <text class="lane-title" x="58" y="499">B. Multimodal MTL — models/mtl_framework</text>
+  <text class="lane-title" x="58" y="499">B. Archived MTL — unused/models/mtl_framework</text>
 
   <rect class="node" x="62" y="552" width="245" height="100" rx="12"/>
   <text class="heading" x="184" y="584">StackedLumbarDataset</text>

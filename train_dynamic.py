@@ -16,7 +16,7 @@ from src import (
     DynamicViewPathologyModel,
     collate_dynamic_views,
 )
-from src.models.dynamic_view_model import MODEL_ARCHITECTURE_VERSION
+from models.dynamic_view_model import MODEL_ARCHITECTURE_VERSION
 
 
 def _split_sizes(count: int) -> Tuple[int, int, int]:

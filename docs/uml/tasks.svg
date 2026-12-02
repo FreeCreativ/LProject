@@ -12,7 +12,7 @@
     </style>
   </defs>
   <rect class="bg" width="1450" height="850"/>
-  <text class="title" x="42" y="58">UML — models.mtl_framework.tasks</text>
+  <text class="title" x="42" y="58">UML — unused.models.mtl_framework.tasks</text>
   <rect class="abstract" x="415" y="115" width="620" height="190"/>
   <text class="st" x="725" y="140">&lt;&lt;abstract, nn.Module&gt;&gt;</text>
   <text class="head" x="725" y="166">BaseTask</text>

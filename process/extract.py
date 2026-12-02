@@ -10,12 +10,12 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Literal, Optional, Sequence, Tuple, Union
 
-from process.dcm import read_dicom, read_dicom_header
-from process.patterns import PatternSet
-from process.png import save_png
-from process.records import CSV_HEADER, ImageRecord, build_record
-from process.results import ExtractResult, PreviewSummary
-from process.walk import iter_files, iter_files_with_reason
+from .dcm import read_dicom, read_dicom_header
+from .patterns import PatternSet
+from .png import save_png
+from .records import CSV_HEADER, ImageRecord, build_record
+from .results import ExtractResult, PreviewSummary
+from .walk import iter_files, iter_files_with_reason
 
 DEFAULT_SERIES_PATTERNS: Dict[str, str] = {
     "T1_TSE_SAG": r"^T1_TSE_SAG",
@@ -26,6 +26,12 @@ DEFAULT_SERIES_PATTERNS: Dict[str, str] = {
 
 
 def _patient_id(rel_parts: Sequence[str], index: Optional[int]) -> str:
+    """Derive a sample ID from relative path components.
+
+    When ``index`` is valid, that component is used if it is an identifier or
+    else returned as the sample label.  Otherwise, the first numeric component
+    is normalized to at least four digits and used as the sample ID.
+    """
     if index is not None and 0 <= index < len(rel_parts):
         part = rel_parts[index]
         if part.isdigit():
@@ -39,8 +45,17 @@ def _patient_id(rel_parts: Sequence[str], index: Optional[int]) -> str:
 
 
 def _classify_series(
-    folder_name: str, compiled: Dict[str, re.Pattern[str]]
+        folder_name: str, compiled: Dict[str, re.Pattern[str]]
 ) -> Optional[str]:
+    """Return the canonical series name for a source folder.
+
+    Args:
+        folder_name: Immediate source folder name.
+        compiled: Canonical names mapped to compiled regex patterns.
+
+    Returns:
+        The first matching canonical name, or ``None``.
+    """
     for canonical, pattern in compiled.items():
         if pattern.search(folder_name):
             return canonical
@@ -48,6 +63,7 @@ def _classify_series(
 
 
 def _write_records_csv(path: Path, records: Sequence[ImageRecord]) -> None:
+    """Write manifest records to a CSV file, creating parent directories."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=CSV_HEADER)
@@ -57,8 +73,9 @@ def _write_records_csv(path: Path, records: Sequence[ImageRecord]) -> None:
 
 
 def _compiled_series(
-    group_by_series: bool, series_patterns: Optional[Dict[str, str]]
+        group_by_series: bool, series_patterns: Optional[Dict[str, str]]
 ) -> Optional[Dict[str, re.Pattern[str]]]:
+    """Compile the configured series catalog, or disable grouping."""
     if not group_by_series:
         return None
     catalog = series_patterns or DEFAULT_SERIES_PATTERNS
@@ -69,7 +86,18 @@ def _compiled_series(
 
 
 def _read_slice_numbers(path: Union[str, Path]) -> Dict[str, Dict[str, int]]:
-    """Read rows containing sample ID, then the D3, D4, and D5 slice indices."""
+    """Read a headerless sample-to-slice-index CSV.
+
+    Args:
+        path: CSV containing sample ID, D3, D4, and D5 columns.
+
+    Returns:
+        A mapping from normalized four-digit sample IDs to disc slice indices.
+
+    Raises:
+        FileNotFoundError: If the CSV does not exist.
+        ValueError: If columns, integers, positivity, or sample uniqueness fail.
+    """
     csv_path = Path(path).expanduser().resolve()
     if not csv_path.is_file():
         raise FileNotFoundError(csv_path)
@@ -104,23 +132,42 @@ def _read_slice_numbers(path: Union[str, Path]) -> Dict[str, Dict[str, int]]:
 
 
 def _slice_index(path: Path) -> Optional[int]:
+    """Extract the trailing numeric slice index from a file stem."""
     match = re.search(r"_(\d+)$", path.stem)
     return int(match.group(1)) if match else None
 
 
 def preview(
-    root: Union[str, Path],
-    *,
-    folder: Optional[str] = None,
-    paths_include: Tuple[str, ...] = (),
-    paths_exclude: Tuple[str, ...] = (),
-    patient_id_from_path: Optional[int] = None,
-    group_by_series: bool = True,
-    series_patterns: Optional[Dict[str, str]] = None,
-    max_samples_listed: int = 10,
-    verbose_print: bool = True,
+        root: Union[str, Path],
+        *,
+        folder: Optional[str] = None,
+        paths_include: Tuple[str, ...] = (),
+        paths_exclude: Tuple[str, ...] = (),
+        patient_id_from_path: Optional[int] = None,
+        group_by_series: bool = True,
+        series_patterns: Optional[Dict[str, str]] = None,
+        max_samples_listed: int = 10,
+        verbose_print: bool = True,
 ) -> PreviewSummary:
-    """Scan DICOM inputs and report accepted/rejected files without writing."""
+    """Scan DICOM inputs and report accepted/rejected files without writing.
+
+    Args:
+        root: Directory containing DICOM files.
+        folder: Optional regex matched against each immediate parent folder.
+        paths_include: Regexes that must match a POSIX-relative file path.
+        paths_exclude: Regexes that must not match a POSIX-relative file path.
+        patient_id_from_path: Optional relative-path component index for IDs.
+        group_by_series: Whether to classify files into canonical series.
+        series_patterns: Optional canonical-name to regex mapping.
+        max_samples_listed: Maximum sample IDs printed in the report.
+        verbose_print: Whether to print the generated report.
+
+    Returns:
+        Totals, derived sample information, and accepted/rejected path lists.
+
+    Raises:
+        NotADirectoryError: If ``root`` is not an existing directory.
+    """
     root_path = Path(root).expanduser()
     if not root_path.is_dir():
         raise NotADirectoryError(root_path)
@@ -200,28 +247,52 @@ def preview(
 
 
 def extract(
-    root: Union[str, Path],
-    out: Union[str, Path],
-    *,
-    folder: Optional[str] = None,
-    paths_include: Tuple[str, ...] = (),
-    paths_exclude: Tuple[str, ...] = (),
-    patient_id_from_path: Optional[int] = None,
-    keep_rel_path: bool = False,
-    mode: Literal["dicom_png", "copy"] = "dicom_png",
-    group_by_series: bool = True,
-    series_patterns: Optional[Dict[str, str]] = None,
-    series_manifest_name: str = "manifest.csv",
-    combined_manifest_name: str = "manifest.csv",
-    slice_numbers_csv: Optional[Union[str, Path]] = None,
-    write_manifests: bool = True,
-    verbose: bool = False,
+        root: Union[str, Path],
+        out: Union[str, Path],
+        *,
+        folder: Optional[str] = None,
+        paths_include: Tuple[str, ...] = (),
+        paths_exclude: Tuple[str, ...] = (),
+        patient_id_from_path: Optional[int] = None,
+        keep_rel_path: bool = False,
+        mode: Literal["dicom_png", "copy"] = "dicom_png",
+        group_by_series: bool = True,
+        series_patterns: Optional[Dict[str, str]] = None,
+        series_manifest_name: str = "manifest.csv",
+        combined_manifest_name: str = "manifest.csv",
+        slice_numbers_csv: Optional[Union[str, Path]] = None,
+        write_manifests: bool = True,
+        verbose: bool = False,
 ) -> ExtractResult:
     """Extract DICOM files and write manifests.
 
-    With ``slice_numbers_csv``, the headerless CSV must contain sample ID,
-    D3 slice index, D4 slice index, and D5 slice index. Those selections apply
-    to T1_TSE_TRA and T2_TSE_TRA only; other series retain all matching files.
+    Args:
+        root: Directory containing DICOM source files.
+        out: Destination directory for converted or copied outputs.
+        folder: Optional regex matched against each immediate parent folder.
+        paths_include: Regexes that must match a POSIX-relative file path.
+        paths_exclude: Regexes that must not match a POSIX-relative file path.
+        patient_id_from_path: Optional relative-path component index for IDs.
+        keep_rel_path: Preserve source-relative directories when grouping is off.
+        mode: ``"dicom_png"`` to convert pixels or ``"copy"`` to copy DICOM data.
+        group_by_series: Whether to organize output and manifests by series.
+        series_patterns: Optional canonical-name to regex mapping.
+        series_manifest_name: Per-series manifest filename.
+        combined_manifest_name: Combined manifest filename.
+        slice_numbers_csv: Optional headerless sample/D3/D4/D5 slice-index CSV.
+        write_manifests: Whether to write per-series and combined CSV manifests.
+        verbose: Whether to print successful and failed source operations.
+
+    Returns:
+        Counts, elapsed time, errors, series counts, and written manifest paths.
+
+    Raises:
+        NotADirectoryError: If ``root`` is not an existing directory.
+        ValueError: If ``mode`` is unsupported or the slice CSV is malformed.
+
+    Notes:
+        With ``slice_numbers_csv``, selections apply to T1_TSE_TRA and
+        T2_TSE_TRA only; other series retain all matching files.
     """
     if mode not in ("dicom_png", "copy"):
         raise ValueError(f"unsupported extraction mode: {mode!r}")
@@ -341,7 +412,7 @@ def extract(
                 if disc_level is not None:
                     suffix = ".png" if mode == "dicom_png" else source.suffix
                     destination = (
-                        destination_dir / f"{patient_id}_{disc_level}{suffix}"
+                            destination_dir / f"{patient_id}_{disc_level}{suffix}"
                     )
                 else:
                     destination = (

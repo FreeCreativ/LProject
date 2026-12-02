@@ -11,11 +11,11 @@ from typing import Dict, List, Optional, Tuple, Union
 import torch
 
 from process.extract import DEFAULT_SERIES_PATTERNS, _classify_series
-from src.data.dynamic_lumbar_dataset import (
+from dataset.dynamic_lumbar_dataset import (
     DynamicLumbarSpineDataset,
     collate_dynamic_views,
 )
-from src.models.dynamic_view_model import (
+from models.dynamic_view_model import (
     MODEL_ARCHITECTURE_VERSION,
     DynamicViewPathologyModel,
 )

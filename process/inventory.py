@@ -7,19 +7,33 @@ import re
 from pathlib import Path
 from typing import Dict, Optional, Union
 
-from process.extract import DEFAULT_SERIES_PATTERNS, _classify_series
+from .extract import DEFAULT_SERIES_PATTERNS, _classify_series
 
 
 def write_series_inventory(
-    root: Union[str, Path],
-    output: Optional[Union[str, Path]] = None,
-    *,
-    series_patterns: Optional[Dict[str, str]] = None,
+        root: Union[str, Path],
+        output: Optional[Union[str, Path]] = None,
+        *,
+        series_patterns: Optional[Dict[str, str]] = None,
 ) -> Path:
     """Write one CSV row per sample, with each canonical series folder present.
 
-    Folder cells contain the actual directory names. Additional directories are
-    retained in ``other_folders`` rather than silently omitted.
+    Args:
+        root: Directory whose immediate subdirectories represent samples.
+        output: Optional inventory CSV destination.  The default is
+            ``sample_series_folders.csv`` under ``root``.
+        series_patterns: Optional canonical-name to regex mapping.  The default
+            MRI series catalog is used when omitted.
+
+    Returns:
+        The resolved path of the written inventory CSV.
+
+    Raises:
+        NotADirectoryError: If ``root`` is not an existing directory.
+
+    Notes:
+        Folder cells contain actual directory names.  Additional directories
+        are retained in ``other_folders`` rather than silently omitted.
     """
     source = Path(root).expanduser().resolve()
     if not source.is_dir():

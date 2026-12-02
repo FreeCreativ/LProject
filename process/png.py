@@ -9,7 +9,19 @@ from PIL import Image
 
 
 def save_png(pixels: np.ndarray, path: Path) -> None:
-    """Save a pixel array as an 8-bit PNG, scaling its intensity range."""
+    """Save a pixel array as an 8-bit PNG, scaling its intensity range.
+
+    Two- and three-dimensional numeric arrays are supported.  RGB(A)-shaped
+    arrays are preserved; single-channel and other 2-D arrays are normalized
+    from their minimum and maximum values to the 0--255 range.
+
+    Args:
+        pixels: NumPy pixel array to serialize.
+        path: Destination PNG path.
+
+    Raises:
+        ValueError: If the array shape, dtype, or values are unsupported.
+    """
     array = np.asarray(pixels)
     if array.ndim not in (2, 3) or (array.ndim == 3 and array.shape[-1] not in (3, 4)):
         raise ValueError(f"unsupported pixel array shape: {array.shape}")

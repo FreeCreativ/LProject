@@ -31,7 +31,7 @@
   </defs>
   <rect class="bg" x="0" y="0" width="1800" height="1260"/>
   <text class="title" x="48" y="58">Lumbar Spine MTL — UML Class Diagram</text>
-  <text class="subtitle" x="50" y="88">Implemented dependency injection, inheritance, and task/data contracts · models/mtl_framework/</text>
+  <text class="subtitle" x="50" y="88">Archived dependency injection, inheritance, and task/data contracts · unused/models/mtl_framework/</text>
 
   <rect class="package" x="35" y="116" width="355" height="405" rx="18"/>
   <text class="package-title" x="58" y="151">data</text>

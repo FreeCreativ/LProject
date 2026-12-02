@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from src.inference import predict_mri
+from inference import predict_mri
 
 
 def main() -> None:

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1300" height="760" viewBox="0 0 1300 760" role="img" aria-labelledby="title description">
-  <title id="title">UML package diagram for models.mtl_framework</title>
+  <title id="title">UML package diagram for unused.models.mtl_framework</title>
   <desc id="description">The framework facade re-exports data, encoders, architectures, and task packages. The run pipeline composes them.</desc>
   <defs>
     <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#46617c"/></marker>
@@ -11,7 +11,7 @@
     </style>
   </defs>
   <rect class="bg" width="1300" height="760"/>
-  <text class="title" x="42" y="58">Package UML — models.mtl_framework</text>
+  <text class="title" x="42" y="58">Package UML — unused.models.mtl_framework</text>
   <text class="sub" x="44" y="86">Public facade, subpackages, and runtime composition</text>
   <rect class="api" x="430" y="120" width="440" height="110"/>
   <text class="head" x="650" y="153">__init__.py · public API</text>

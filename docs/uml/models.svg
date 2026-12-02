@@ -19,10 +19,10 @@
   <rect class="box" x="300" y="235" width="410" height="175" rx="12"/>
   <text class="head" x="505" y="270">mtl_framework</text>
   <line x1="300" y1="284" x2="710" y2="284" stroke="#aabbd0"/>
-  <text class="text" x="325" y="315">package: models.mtl_framework</text>
+  <text class="text" x="325" y="315">package: unused.models.mtl_framework</text>
   <text class="text" x="325" y="343">__init__.py re-exports public API</text>
   <text class="text" x="325" y="371">run_pipeline.py: CLI composition root</text>
   <text class="text" x="325" y="395">data · encoders · architectures · tasks</text>
   <path class="arrow" d="M505 218V228"/>
-  <text class="sub" x="70" y="525">models/__init__.py defines the namespace; model implementation resides in mtl_framework.</text>
+  <text class="sub" x="70" y="525">unused/models/__init__.py defines the namespace; archived implementation resides in mtl_framework.</text>
 </svg>

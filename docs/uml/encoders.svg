@@ -12,7 +12,7 @@
     </style>
   </defs>
   <rect class="bg" width="1100" height="700"/>
-  <text class="title" x="42" y="58">UML — models.mtl_framework.encoders</text>
+  <text class="title" x="42" y="58">UML — unused.models.mtl_framework.encoders</text>
   <rect class="abstract" x="355" y="120" width="390" height="160"/>
   <text class="st" x="550" y="145">&lt;&lt;abstract, nn.Module&gt;&gt;</text>
   <text class="head" x="550" y="170">BaseContextEncoder</text>

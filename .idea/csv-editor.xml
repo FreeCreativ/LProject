@@ -3,13 +3,6 @@
   <component name="CsvFileAttributes">
     <option name="attributeMap">
       <map>
-        <entry key="\data\Slices Numbers.csv">
-          <value>
-            <Attribute>
-              <option name="separator" value="," />
-            </Attribute>
-          </value>
-        </entry>
         <entry key="\data\images.csv">
           <value>
             <Attribute>
@@ -38,6 +31,20 @@
             </Attribute>
           </value>
         </entry>
+        <entry key="\data\prepared\mri\T1_TSE_TRA\manifest.csv">
+          <value>
+            <Attribute>
+              <option name="separator" value="," />
+            </Attribute>
+          </value>
+        </entry>
+        <entry key="\data\prepared\mri\T2_TSE_TRA\manifest.csv">
+          <value>
+            <Attribute>
+              <option name="separator" value="," />
+            </Attribute>
+          </value>
+        </entry>
         <entry key="\data\prepared\mri\manifest.csv">
           <value>
             <Attribute>
@@ -45,7 +52,7 @@
             </Attribute>
           </value>
         </entry>
-        <entry key="\df_result.csv">
+        <entry key="\manifest.csv">
           <value>
             <Attribute>
               <option name="separator" value="," />
