@@ -137,6 +137,40 @@ def _slice_index(path: Path) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
+def _select_sagittal_slices(paths: Sequence[Path]) -> List[Tuple[Path, str]]:
+    """Choose one center slice from each of three sagittal volume regions.
+
+    Files are ordered by a trailing numeric index when available, then divided
+    into three equally spaced regions. The center item in each region is
+    labeled ``SL``, ``SC``, or ``SR`` in source order.
+
+    Args:
+        paths: DICOM files belonging to one sagittal series folder.
+
+    Returns:
+        Up to three selected file and label pairs. Fewer than three source
+        slices cannot provide one unique slice for each region.
+    """
+    ordered = sorted(
+        paths,
+        key=lambda path: (
+            _slice_index(path) is None,
+            _slice_index(path) if _slice_index(path) is not None else 0,
+            path.name.casefold(),
+        ),
+    )
+    if len(ordered) < 3:
+        return []
+
+    labels = ("SL", "SC", "SR")
+    selected = []
+    for region, label in enumerate(labels):
+        # Midpoints of the three equal regions; for 15 slices this is 3, 8, 13.
+        index = ((2 * region + 1) * len(ordered)) // 6
+        selected.append((ordered[index], label))
+    return selected
+
+
 def preview(
         root: Union[str, Path],
         *,
@@ -279,7 +313,8 @@ def extract(
         series_patterns: Optional canonical-name to regex mapping.
         series_manifest_name: Per-series manifest filename.
         combined_manifest_name: Combined manifest filename.
-        slice_numbers_csv: Optional headerless sample/D3/D4/D5 slice-index CSV.
+        slice_numbers_csv: Optional headerless sample/D3/D4/D5 axial slice-index
+            CSV.
         write_manifests: Whether to write per-series and combined CSV manifests.
         verbose: Whether to print successful and failed source operations.
 
@@ -291,8 +326,10 @@ def extract(
         ValueError: If ``mode`` is unsupported or the slice CSV is malformed.
 
     Notes:
-        With ``slice_numbers_csv``, selections apply to T1_TSE_TRA and
-        T2_TSE_TRA only; other series retain all matching files.
+        Three sagittal slices are selected from each recognized sagittal series
+        and named with ``SL``, ``SC``, and ``SR`` suffixes. With
+        ``slice_numbers_csv``, the D3/D4/D5 selections apply to T1_TSE_TRA and
+        T2_TSE_TRA; other non-sagittal series retain all matching files.
     """
     if mode not in ("dicom_png", "copy"):
         raise ValueError(f"unsupported extraction mode: {mode!r}")
@@ -314,9 +351,7 @@ def extract(
         paths_exclude=paths_exclude,
     ).compile()
     compiled_series = _compiled_series(group_by_series, series_patterns)
-    selection_series = (
-        _compiled_series(True, series_patterns) if slice_numbers is not None else None
-    )
+    selection_series = _compiled_series(True, series_patterns)
 
     saved = copied = failed = 0
     errors: List[Tuple[Path, str]] = []
@@ -328,17 +363,21 @@ def extract(
 
     sources = list(iter_files(root_path, patterns))
     extraction_plan: List[Tuple[Path, Optional[str]]] = []
+    sagittal_by_folder: Dict[Path, List[Path]] = defaultdict(list)
     expected_by_folder: Dict[Path, Tuple[str, Dict[str, int]]] = {}
     found_by_folder: Dict[Path, set[str]] = defaultdict(set)
     for source in sources:
         relative_parts = source.relative_to(root_path).parts
         sample_id = _patient_id(relative_parts, patient_id_from_path)
-        selected_series = (
-            _classify_series(source.parent.name, selection_series)
-            if selection_series is not None
-            else None
-        )
-        if selected_series not in ("T1_TSE_TRA", "T2_TSE_TRA"):
+        selected_series = _classify_series(source.parent.name, selection_series)
+        if selected_series is not None and selected_series.endswith("_SAG"):
+            sagittal_by_folder[source.parent].append(source)
+            continue
+
+        if (
+            selected_series not in ("T1_TSE_TRA", "T2_TSE_TRA")
+            or slice_numbers is None
+        ):
             extraction_plan.append((source, None))
             continue
 
@@ -357,6 +396,23 @@ def extract(
                 extraction_plan.append((source, disc_level))
                 found_by_folder[source.parent].add(disc_level)
 
+    for series_folder, series_sources in sorted(sagittal_by_folder.items()):
+        selected_slices = _select_sagittal_slices(series_sources)
+        if not selected_slices:
+            sample_id = _patient_id(
+                series_folder.relative_to(root_path).parts, patient_id_from_path
+            )
+            errors.append(
+                (
+                    series_folder,
+                    f"expected at least 3 sagittal slices for sample {sample_id!r}, "
+                    f"found {len(series_sources)}",
+                )
+            )
+            failed += 1
+            continue
+        extraction_plan.extend(selected_slices)
+
     for series_folder, (sample_id, indices) in expected_by_folder.items():
         if not indices:
             errors.append(
@@ -366,6 +422,8 @@ def extract(
             continue
         for disc_level, selected_index in indices.items():
             if disc_level not in found_by_folder[series_folder]:
+                # Missing a requested disc slice is a validation failure, not
+                # a reason to silently continue extraction of that folder.
                 errors.append(
                     (
                         series_folder,

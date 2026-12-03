@@ -105,7 +105,8 @@ def build_record(
         patient_id: Derived sample or patient identifier.
         filename: Destination filename.
         size_bytes: Size of the written or copied destination file.
-        disc_id: Optional selected disc identifier, such as ``0001_D3``.
+        disc_id: Optional selected slice identifier, such as ``0001_D3`` or
+            ``0001_SL``.
 
     Returns:
         A frozen manifest record.

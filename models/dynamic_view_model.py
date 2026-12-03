@@ -8,7 +8,7 @@ import torch
 from torch import Tensor, nn
 from monai.networks.nets import UNet
 
-from ..tasks import LumbarPathologyPresenceTask
+from tasks import LumbarPathologyPresenceTask
 
 MODEL_ARCHITECTURE_VERSION = "monai-1.6.2"
 

@@ -13,6 +13,7 @@ dependencies = [
     "pillow>=13.0.0",
     "polars>=2.1.0",
     "pydicom>=3.0.2",
+    "requests>=2.34.2",
     "torch>=2.15.0",
     "transformers>=5.23.0",
 ]

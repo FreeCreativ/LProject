@@ -207,10 +207,11 @@ class DynamicLumbarSpineDataset(Dataset):
 
         if value in self.DISC_IDS:
             return self.DISC_IDS[value]
-        if value in {"SAG", "SAGITTAL"} and not (row.get("disc_id") or "").strip():
+        disc_id = (row.get("disc_id") or "").strip().upper()
+        sagittal_slice = disc_id.endswith(("_SL", "_SC", "_SR"))
+        if value in {"SAG", "SAGITTAL"} and (not disc_id or sagittal_slice):
             return None
 
-        disc_id = (row.get("disc_id") or "").strip().upper()
         match = re.search(r"(?:^|_)D([1-5])$", disc_id)
         if match:
             return self.DISC_IDS[f"D{match.group(1)}"]

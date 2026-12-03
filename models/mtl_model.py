@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from torch import Tensor, nn
 
-from ..tasks import BaseTask
+from tasks import BaseTask
 from .multimodal_backbone import MultimodalUNetBackbone
 
 

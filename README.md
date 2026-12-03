@@ -360,8 +360,11 @@ access-controlled storage and do not publish them.
    ```
 
    The headerless slice CSV has columns `sample_id,D3_index,D4_index,D5_index`.
-   The transverse outputs are named like `0001_D3.png`; sagittal series are
-   extracted as before. The manifests include the corresponding `disc_id`.
+   The transverse outputs are named like `0001_D3.png`. Each sagittal series
+   selects one slice from each of three equal regions and names them
+   `0001_SL.png`, `0001_SC.png`, and `0001_SR.png`; for 15 slices this selects
+   slices 3, 8, and 13 in sorted source order. The manifests include the
+   corresponding `disc_id`.
    Relative input and output paths remain relative in the extraction result and
    manifest; source paths are relative to the MRI root.
 
@@ -382,7 +385,9 @@ access-controlled storage and do not publish them.
    ```text
    data/prepared/case-06/
      T1_TSE_SAG/
-       0006_<source-stem>.png
+       0006_SL.png
+       0006_SC.png
+       0006_SR.png
        manifest.csv
      T1_TSE_TRA/
        ...

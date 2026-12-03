@@ -52,7 +52,21 @@
             </Attribute>
           </value>
         </entry>
+        <entry key="\data\valid_samples_manifest.csv">
+          <value>
+            <Attribute>
+              <option name="separator" value="," />
+            </Attribute>
+          </value>
+        </entry>
         <entry key="\manifest.csv">
+          <value>
+            <Attribute>
+              <option name="separator" value="," />
+            </Attribute>
+          </value>
+        </entry>
+        <entry key="\valid_samples_manifest.csv">
           <value>
             <Attribute>
               <option name="separator" value="," />
