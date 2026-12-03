@@ -8,10 +8,10 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from .base_task import BaseTask
+from .base_head import BaseHead
 
 
-class LumbarPathologyPresenceTask(BaseTask):
+class LumbarPathologyPresenceHead(BaseHead):
     """Predict stenosis, disc bulge, and herniation from routed view features."""
 
     LABELS = ("lumbar_spinal_stenosis", "disc_bulge", "herniation")

@@ -8,10 +8,10 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from .base_task import BaseTask
+from .base_head import BaseHead
 
 
-class DiscLevelLocalizationTask(BaseTask):
+class DiscLevelLocalizationHead(BaseHead):
     """Regress normalized sagittal ``(y,x)`` disc centroids for five levels."""
 
     def __init__(self, embedding_dim: int, num_levels: int = 5) -> None:

@@ -8,10 +8,10 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from .base_task import BaseTask
+from .base_head import BaseHead
 
 
-class DiscPathologyClassificationTask(BaseTask):
+class DiscPathologyClassificationHead(BaseHead):
     """Predict per-level morphology classes and multi-label axial zones."""
 
     def __init__(

@@ -8,7 +8,7 @@ import torch
 from torch import Tensor, nn
 from monai.networks.nets import UNet
 
-from tasks import LumbarPathologyPresenceTask
+from LumbarMTLModel.heads import LumbarPathologyPresenceHead
 
 MODEL_ARCHITECTURE_VERSION = "monai-1.6.2"
 
@@ -38,7 +38,7 @@ class DynamicViewPathologyModel(nn.Module):
         )
         self.embedding_dim = embedding_dim
         self.architecture_version = MODEL_ARCHITECTURE_VERSION
-        self.pathology_task = LumbarPathologyPresenceTask(embedding_dim)
+        self.pathology_task = LumbarPathologyPresenceHead(embedding_dim)
 
     def forward(
         self,

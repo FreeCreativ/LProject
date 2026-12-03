@@ -9,7 +9,7 @@ import torch
 from torch import Tensor, nn
 
 
-class BaseTask(nn.Module, ABC):
+class BaseHead(nn.Module, ABC):
     """Common behavior for prediction heads and missing-label-aware losses."""
 
     def __init__(self, task_name: str, target_key: str) -> None:
