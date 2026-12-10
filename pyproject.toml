@@ -5,15 +5,19 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "albumentationsx[gui]>=2.7.2",
     "fastexcel>=0.21.0",
     "iprogress>=0.4",
     "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
     "monai==1.6.2",
     "numpy>=2.5.5",
     "pillow>=13.0.0",
     "polars>=2.1.0",
     "pydicom>=3.0.2",
     "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+    "segmentation-models-pytorch>=0.6.0",
     "timm>=1.0.31",
     "torch>=2.15.0",
     "torchcodec>=1.0.0",

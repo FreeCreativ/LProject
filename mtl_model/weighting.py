@@ -1,6 +1,5 @@
-import torch
-import torch.nn as nn
 import numpy as np
+import torch
 
 
 def compute_pos_weights(train_studies, device, max_weight=10.0):

@@ -18,8 +18,8 @@ from .results import ExtractResult, PreviewSummary
 from .walk import iter_files, iter_files_with_reason
 
 DEFAULT_SERIES_PATTERNS: Dict[str, str] = {
-    "T1_TSE_SAG": r"^T1_TSE_SAG",
-    "T1_TSE_TRA": r"^T1_TSE_TRA",
+    # "T1_TSE_SAG": r"^T1_TSE_SAG",
+    # "T1_TSE_TRA": r"^T1_TSE_TRA",
     "T2_TSE_SAG": r"^T2_TSE_SAG",
     "T2_TSE_TRA": r"^T2_TSE_TRA",
 }

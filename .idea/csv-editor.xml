@@ -3,14 +3,14 @@
   <component name="CsvFileAttributes">
     <option name="attributeMap">
       <map>
-        <entry key="\data\images.csv">
+        <entry key="\data\data_labels\labels.csv">
           <value>
             <Attribute>
               <option name="separator" value="," />
             </Attribute>
           </value>
         </entry>
-        <entry key="\data\labels.csv">
+        <entry key="\data\images.csv">
           <value>
             <Attribute>
               <option name="separator" value="," />
@@ -53,20 +53,6 @@
           </value>
         </entry>
         <entry key="\data\valid_samples_manifest.csv">
-          <value>
-            <Attribute>
-              <option name="separator" value="," />
-            </Attribute>
-          </value>
-        </entry>
-        <entry key="\manifest.csv">
-          <value>
-            <Attribute>
-              <option name="separator" value="," />
-            </Attribute>
-          </value>
-        </entry>
-        <entry key="\valid_samples_manifest.csv">
           <value>
             <Attribute>
               <option name="separator" value="," />

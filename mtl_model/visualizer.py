@@ -1,6 +1,8 @@
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
+import numpy as np
+import torch
 from PIL import Image
+from matplotlib.patches import Patch
 
 
 def _colorize_mask(mask, color_map):
@@ -41,17 +43,18 @@ def visualize_patient_prediction(model, study, device, img_size=(256, 256), thre
 
     # Color maps (R, G, B in 0..1)
     sag_colors = {
-        1: (1.0, 0.2, 0.2),   # Red: L3-L4
-        2: (0.2, 0.9, 0.2),   # Green: L4-L5
-        3: (0.2, 0.5, 1.0),   # Blue: L5-S1
+        1: (1.0, 0.2, 0.2),  # Red: L3-L4
+        2: (0.2, 0.9, 0.2),  # Green: L4-L5
+        3: (0.2, 0.5, 1.0),  # Blue: L5-S1
     }
     ax_colors = {
-        1: (1.0, 0.8, 0.1),   # Yellow: Intervertebral Disc
-        2: (0.1, 0.9, 0.9),   # Cyan: Spinal Canal / Thecal Sac
+        1: (1.0, 0.8, 0.1),  # Yellow: Intervertebral Disc
+        2: (0.1, 0.9, 0.9),  # Cyan: Spinal Canal / Thecal Sac
     }
 
     fig, axes = plt.subplots(1, 4, figsize=(18, 5))
-    fig.suptitle(f"Patient ID: {study['patient_id']} — Multi-View Segmentation & Pathology Report", fontsize=13, fontweight="bold")
+    fig.suptitle(f"Patient ID: {study['patient_id']} — Multi-View Segmentation & Pathology Report", fontsize=13,
+                 fontweight="bold")
 
     # Panel 1: Sagittal View + Overlay
     axes[0].imshow(sag_disp, cmap="gray")
