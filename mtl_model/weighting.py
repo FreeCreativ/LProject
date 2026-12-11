@@ -1,20 +1,29 @@
-import numpy as np
+"""Positive-class weights for the pathology BCE, derived from the training split.
+
+Returns a [L, T] tensor broadcastable against ``path_logits: [B, L, T]`` when
+passed to ``nn.BCEWithLogitsLoss(pos_weight=...)``.
+"""
+
+from __future__ import annotations
+
 import torch
 
+N_LEVELS  = 3
+N_TARGETS = 3
+MAX_WEIGHT = 20.0     # cap so a 1/12 class doesn't explode the loss
 
-def compute_pos_weights(train_studies, device, max_weight=10.0):
-    """
-    Computes a [3, 3] pos_weight tensor (negative_count / positive_count)
-    from train_studies so rare pathologies get higher gradient weight.
-    """
-    # Stack all training labels -> shape [N_patients, 3 levels, 3 disorders]
-    all_labels = np.stack([s["labels"] for s in train_studies], axis=0)
 
-    pos_counts = all_labels.sum(axis=0)  # [3, 3]
-    neg_counts = len(train_studies) - pos_counts
+def compute_pos_weights(train_studies, device, max_weight: float = MAX_WEIGHT):
+    pos = torch.zeros((N_LEVELS, N_TARGETS), dtype=torch.float32)
+    n = len(train_studies)
+    if n == 0:
+        return torch.ones((N_LEVELS, N_TARGETS), dtype=torch.float32, device=device)
 
-    # Avoid division by zero and clamp extreme weights for training stability
-    weights = neg_counts / np.maximum(pos_counts, 1.0)
-    weights = np.clip(weights, 1.0, max_weight)
+    for s in train_studies:
+        labels = torch.as_tensor(s["labels"], dtype=torch.float32)
+        pos += (labels > 0.5).float()
 
-    return torch.tensor(weights, dtype=torch.float32, device=device)
+    neg = float(n) - pos
+    w = neg / pos.clamp(min=1.0)
+    w = w.clamp(max=max_weight)
+    return w.to(device)
