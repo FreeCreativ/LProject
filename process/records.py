@@ -1,144 +1,60 @@
-"""DICOM extraction manifest row construction."""
+"""DICOM manifest record definitions for patient demographics and UIDs."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any, Optional, Tuple
-
-CSV_HEADER = (
-    # Keep this tuple aligned with ImageRecord fields exposed by to_dict().
-    "dicom_root",
-    "source",
-    "filename",
-    "patient_id",
-    "disc_id",
-    "canonical_series",
-    "series_source",
-    "modality",
-    "rows",
-    "columns",
-    "pixel_spacing",
-    "slice_thickness",
-    "instance_number",
-    "image_position_patient",
-    "image_orientation_patient",
-    "pixel_min",
-    "pixel_max",
-    "pixel_mean",
-    "size_bytes",
-)
-
-
-def _value(dataset: Any, key: str) -> Optional[str]:
-    """Format a pydicom data element for a CSV field.
-
-    Args:
-        dataset: DICOM dataset or object exposing attributes.
-        key: Attribute name to read.
-
-    Returns:
-        A string value, a backslash-separated list, or ``None``.
-    """
-    value = getattr(dataset, key, None)
-    if value is None:
-        return None
-    if isinstance(value, (list, tuple)):
-        return "\\".join(str(item) for item in value)
-    return str(value)
+from typing import Any, Dict, Optional
 
 
 @dataclass(frozen=True)
 class ImageRecord:
-    """One row in an extraction manifest.
+    """Immutable metadata row written to output manifests for each extracted image.
 
-    Attributes describe source DICOM provenance, destination naming, DICOM
-    metadata, basic pixel statistics, and destination file size.
+    Attributes:
+        patient_id: Zero-padded four-digit patient identifier (e.g., ``"0001"``).
+        disc_level: Selected slice label (``"SC"`` for sagittal middle slice,
+            ``"D3"``/``"D4"``/``"D5"`` for axial disc slices, or ``None`` if unfiltered).
+        patient_birth_date: DICOM ``PatientBirthDate`` string, if present.
+        patient_sex: DICOM ``PatientSex`` string, if present.
+        study_instance_uid: DICOM ``StudyInstanceUID``, if present.
+        series_instance_uid: DICOM ``SeriesInstanceUID``, if present.
+        sop_instance_uid: DICOM ``SOPInstanceUID``, if present.
+        canonical_series: Normalized view folder name (e.g., ``"T2_TSE_TRA"``).
+        source: Source DICOM path relative to ``dicom_root`` using POSIX separators.
+        output_path: Output PNG path relative to ``out_dir`` using POSIX separators
+            (e.g., ``"T2_TSE_TRA/0001_D3.png"``).
+        filename: Output PNG filename (e.g., ``"0001_D3.png"``).
     """
 
-    dicom_root: str
-    source: str
-    filename: str
     patient_id: str
-    disc_id: Optional[str]
+    disc_level: Optional[str]
+    patient_birth_date: Optional[str]
+    patient_sex: Optional[str]
+    study_instance_uid: Optional[str]
+    series_instance_uid: Optional[str]
+    sop_instance_uid: Optional[str]
     canonical_series: str
-    series_source: str
-    modality: Optional[str]
-    rows: Optional[str]
-    columns: Optional[str]
-    pixel_spacing: Optional[str]
-    slice_thickness: Optional[str]
-    instance_number: Optional[str]
-    image_position_patient: Optional[str]
-    image_orientation_patient: Optional[str]
-    pixel_min: Optional[float]
-    pixel_max: Optional[float]
-    pixel_mean: Optional[float]
-    size_bytes: int
+    source: str
+    output_path: str
+    filename: str
 
-    def to_dict(self) -> dict[str, Any]:
-        """Convert the record to a CSV-ready dictionary."""
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize the dataclass fields into a dictionary for Polars."""
         return asdict(self)
 
 
-def build_record(
-    dataset: Any,
-    pixels: Any,
-    *,
-    dicom_root: str,
-    source: str,
-    canonical_series: str,
-    series_source: str,
-    patient_id: str,
-    filename: str,
-    size_bytes: int,
-    disc_id: Optional[str] = None,
-) -> ImageRecord:
-    """Build an extraction manifest row from DICOM metadata and pixels.
+def dcm_str(dataset: Any, attr: str) -> Optional[str]:
+    """Safely extract a DICOM attribute as a non-empty stripped string.
 
     Args:
-        dataset: DICOM dataset used for metadata fields.
-        pixels: Decoded pixel array, or ``None`` for copy mode.
-        dicom_root: Source root directory.
-        source: Source path relative to ``dicom_root``.
-        canonical_series: Canonical series name used for grouping.
-        series_source: Name of the source series folder.
-        patient_id: Derived sample or patient identifier.
-        filename: Destination filename.
-        size_bytes: Size of the written or copied destination file.
-        disc_id: Optional selected slice identifier, such as ``0001_D3`` or
-            ``0001_SL``.
+        dataset: Parsed DICOM dataset object.
+        attr: DICOM attribute name to look up on ``dataset``.
 
     Returns:
-        A frozen manifest record.
+        Stripped string if present and non-empty; otherwise ``None``.
     """
-    pixel_min = pixel_max = pixel_mean = None
-    if pixels is not None:
-        import numpy as np
-
-        values = np.asarray(pixels)
-        if values.size:
-            pixel_min = float(np.min(values))
-            pixel_max = float(np.max(values))
-            pixel_mean = float(np.mean(values))
-
-    return ImageRecord(
-        dicom_root=dicom_root,
-        source=source,
-        filename=filename,
-        patient_id=patient_id,
-        disc_id=disc_id,
-        canonical_series=canonical_series,
-        series_source=series_source,
-        modality=_value(dataset, "Modality"),
-        rows=_value(dataset, "Rows"),
-        columns=_value(dataset, "Columns"),
-        pixel_spacing=_value(dataset, "PixelSpacing"),
-        slice_thickness=_value(dataset, "SliceThickness"),
-        instance_number=_value(dataset, "InstanceNumber"),
-        image_position_patient=_value(dataset, "ImagePositionPatient"),
-        image_orientation_patient=_value(dataset, "ImageOrientationPatient"),
-        pixel_min=pixel_min,
-        pixel_max=pixel_max,
-        pixel_mean=pixel_mean,
-        size_bytes=size_bytes,
-    )
+    val = getattr(dataset, attr, None)
+    if val is None:
+        return None
+    text = str(val).strip()
+    return text or None

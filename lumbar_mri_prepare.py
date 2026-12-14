@@ -33,19 +33,21 @@ import csv
 import json
 import re
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import polars as pl
 import torch
 
-ROOT_PATH       = Path.cwd()
-CLEAN_BASE      = ROOT_PATH / "data" / "mri"
-UNCLEANED_BASE  = ROOT_PATH / "01_MRI_Data"
-OUT             = ROOT_PATH / "data" / "valid_samples_manifest.csv"
-PATIENT_RE      = re.compile(r"^\d{4}$")
+from process import DISC_LEVELS, TARGET_FOLDERS, extract_from_manifest
+
+ROOT_PATH      = Path(".")
+CLEAN_BASE     = ROOT_PATH / "data" / "mri"
+UNCLEANED_BASE = ROOT_PATH / "01_MRI_Data"
+OUT            = ROOT_PATH / "data" / "valid_samples_manifest.csv"
+PATIENT_RE     = re.compile(r"^\d{4}$")
 
 
-# %% §1  Build valid_samples_manifest.csv
+# %%
 def is_series_dir(d: Path) -> bool:
     try:
         return any(f.is_file() for f in d.iterdir())
@@ -53,8 +55,8 @@ def is_series_dir(d: Path) -> bool:
         return False
 
 
-def scan_clean(base: Path):
-    rows = []
+def scan_clean(base: Path) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
     for pid_dir in sorted(base.iterdir()):
         if not pid_dir.is_dir() or not PATIENT_RE.match(pid_dir.name):
             continue
@@ -66,13 +68,15 @@ def scan_clean(base: Path):
 
 if not CLEAN_BASE.is_dir():
     raise FileNotFoundError(
-        f"Missing clean MRI base: {CLEAN_BASE}. Expected "
-        f"{CLEAN_BASE}/<4-digit-patient>/<series>/<files>."
+        f"Missing clean MRI base: {CLEAN_BASE.as_posix()}. Expected "
+        f"{(CLEAN_BASE / '<4-digit-patient>/<series>/<files>').as_posix()}."
     )
 rows = scan_clean(CLEAN_BASE)
 
-skipped = [p.name for p in CLEAN_BASE.iterdir()
-           if p.is_dir() and not PATIENT_RE.match(p.name)]
+skipped = [
+    p.name for p in CLEAN_BASE.iterdir()
+    if p.is_dir() and not PATIENT_RE.match(p.name)
+]
 if skipped:
     print(f"[WARN] Skipped {len(skipped)} non-4-digit folders: {skipped[:10]}")
 
@@ -82,32 +86,40 @@ with OUT.open("w", newline="", encoding="utf-8") as f:
     w.writeheader()
     w.writerows(rows)
 
-print(f"Manifest written: {OUT}  ({len(rows)} series across "
-      f"{len({r['patient_id'] for r in rows})} patients)")
+print(
+    f"Manifest written: {OUT.as_posix()}  ({len(rows)} series across "
+    f"{len({r['patient_id'] for r in rows})} patients)"
+)
 
 
-# %% §2  Configure
+# %%
 MRI_ROOT            = ROOT_PATH / "data" / "mri"
 SLICE_MAP_CSV       = ROOT_PATH / "data" / "data_labels" / "SlicesNumbers.csv"
 SOURCE_LABELS_CSV   = ROOT_PATH / "data" / "data_labels" / "labels.csv"
 EXTRACTION_ROOT     = ROOT_PATH / "data" / "prepared" / "mri"
 EXTRACTION_MANIFEST = EXTRACTION_ROOT / "manifest.csv"
 
-AX_MASK_ROOT        = (ROOT_PATH / "Ground_Truth_Label" / "05_Final_Ground_Truth_Data"
-                       / "Label_Images")
-MASK_MANIFEST_CSV   = ROOT_PATH / "data" / "mask_manifest.csv"
+AX_MASK_ROOT = (
+    ROOT_PATH
+    / "Ground_Truth_Label"
+    / "05_Final_Ground_Truth_Data"
+    / "Label_Images"
+)
+MASK_MANIFEST_CSV = ROOT_PATH / "data" / "mask_manifest.csv"
 
-SAG_MASK_ROOT       = (ROOT_PATH
-                       / "Multi-Disorder Annotations for Lumbar Spine Mid-Sagittal Images"
-                       / "Multi-Disorder Annotations for Lumbar Spine Mid-Sagittal Images"
-                       / "labeled_images")
-SAG_MISSING_CSV     = ROOT_PATH / "data" / "missing_sag_masks.csv"
+SAG_MASK_ROOT = (
+    ROOT_PATH
+    / "Multi-Disorder Annotations for Lumbar Spine Mid-Sagittal Images"
+    / "Multi-Disorder Annotations for Lumbar Spine Mid-Sagittal Images"
+    / "labeled_images"
+)
+SAG_MISSING_CSV = ROOT_PATH / "data" / "missing_sag_masks.csv"
 
-STUDIES_JSON        = ROOT_PATH / "data" / "studies.json"
+STUDIES_JSON = ROOT_PATH / "data" / "studies.json"
 
-RUN_DICOM_EXTRACTION = True    # set False after first successful run
+RUN_DICOM_EXTRACTION = True  # set False after first successful run
 
-print(f"Repository:          {ROOT_PATH}")
+print(f"Repository:          {ROOT_PATH.as_posix()}")
 print(f"Raw MRI:             {MRI_ROOT.is_dir()}")
 print(f"Slice map:           {SLICE_MAP_CSV.is_file()}")
 print(f"Source labels:       {SOURCE_LABELS_CSV.is_file()}")
@@ -116,54 +128,61 @@ print(f"Axial masks:         {AX_MASK_ROOT.is_dir()}")
 print(f"Sagittal masks:      {SAG_MASK_ROOT.is_dir()}")
 
 
-# %% §3  DICOM → PNG extraction (manifest-whitelisted, sagittal middle slice)
+# %%
 if RUN_DICOM_EXTRACTION:
     if EXTRACTION_MANIFEST.exists():
         raise FileExistsError(
-            f"Refusing to overwrite: {EXTRACTION_MANIFEST}. "
+            f"Refusing to overwrite: {EXTRACTION_MANIFEST.as_posix()}. "
             "Delete it or set RUN_DICOM_EXTRACTION = False."
         )
     if EXTRACTION_ROOT.exists() and any(EXTRACTION_ROOT.rglob("*.png")):
         raise RuntimeError(
-            f"{EXTRACTION_ROOT} contains PNGs but no manifest. "
+            f"{EXTRACTION_ROOT.as_posix()} contains PNGs but no manifest. "
             "Delete it before re-extracting."
         )
     if not MRI_ROOT.is_dir():
-        raise NotADirectoryError(MRI_ROOT)
+        raise NotADirectoryError(MRI_ROOT.as_posix())
     if not SLICE_MAP_CSV.is_file():
-        raise FileNotFoundError(SLICE_MAP_CSV)
+        raise FileNotFoundError(SLICE_MAP_CSV.as_posix())
     if not OUT.is_file():
-        raise FileNotFoundError(OUT)
+        raise FileNotFoundError(OUT.as_posix())
 
-    from process import extract
-
-    extraction_result = extract(
-        MRI_ROOT, EXTRACTION_ROOT,
-        manifest_csv=OUT,
-        mode="dicom_png",
-        slice_numbers_csv=SLICE_MAP_CSV,
+    extraction_counts = extract_from_manifest(
+        dicom_root=MRI_ROOT.as_posix(),
+        manifest_csv=OUT.as_posix(),
+        out_dir=EXTRACTION_ROOT.as_posix(),
+        slices_csv=SLICE_MAP_CSV.as_posix(),
+        verbose=False,
     )
-    if extraction_result.failed:
-        raise RuntimeError(
-            f"Extraction failed for {extraction_result.failed} inputs: "
-            f"{extraction_result.errors[:5]}"
-        )
-    print(f"Exported {extraction_result.saved} PNGs → {EXTRACTION_ROOT}")
+
+    # Ensure manifest.csv includes `dicom_root` (relative to CWD) and `disc_id`
+    # expected by downstream `build_studies_json` and portability checks.
+    if EXTRACTION_MANIFEST.is_file():
+        m_df = pl.read_csv(EXTRACTION_MANIFEST, infer_schema=False)
+        rel_root = MRI_ROOT.as_posix().lstrip("./") or "."
+        if "dicom_root" not in m_df.columns:
+            m_df = m_df.with_columns(pl.lit(rel_root).alias("dicom_root"))
+        if "disc_id" not in m_df.columns and "disc_level" in m_df.columns:
+            m_df = m_df.with_columns(pl.col("disc_level").alias("disc_id"))
+        m_df.write_csv(EXTRACTION_MANIFEST)
+
+    total_saved = sum(extraction_counts.values())
+    print(f"Exported {total_saved} PNGs → {EXTRACTION_ROOT.as_posix()} ({extraction_counts})")
 elif not EXTRACTION_MANIFEST.is_file():
     raise FileNotFoundError(
-        f"Missing {EXTRACTION_MANIFEST}. Set RUN_DICOM_EXTRACTION = True."
+        f"Missing {EXTRACTION_MANIFEST.as_posix()}. Set RUN_DICOM_EXTRACTION = True."
     )
 else:
-    print(f"Using existing export at {EXTRACTION_ROOT}.")
+    print(f"Using existing export at {EXTRACTION_ROOT.as_posix()}.")
 
 
-# %% §3.5  Axial mask manifest (Ground_Truth_Label layout)
+# %%
 _AX_MASK_RE = re.compile(r"^L(\d+)_(\d{4})_D([3-5])\.png$", re.IGNORECASE)
 
 
 def build_mask_manifest_axial(root: Path, out_csv: Path) -> pl.DataFrame:
     if not root.is_dir():
-        raise FileNotFoundError(root)
+        raise FileNotFoundError(root.as_posix())
 
     rows, unmatched = [], []
     for f in sorted(root.glob("*.png")):
@@ -194,8 +213,9 @@ def build_mask_manifest_axial(root: Path, out_csv: Path) -> pl.DataFrame:
             f"(likely L1_/L2_ annotator variants). First: {dupes.head(3).to_dicts()}"
         )
 
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
     df.write_csv(out_csv)
-    print(f"Wrote {out_csv}  ({df.height} rows)")
+    print(f"Wrote {out_csv.as_posix()}  ({df.height} rows)")
     print(f"  Patients: {df['patient_id'].n_unique()}")
     print(f"  Prefixes: {sorted(df['prefix'].unique().to_list())}")
     for r in df.group_by("disc_level").len().sort("disc_level").iter_rows(named=True):
@@ -206,12 +226,13 @@ def build_mask_manifest_axial(root: Path, out_csv: Path) -> pl.DataFrame:
 mask_manifest_ax = build_mask_manifest_axial(AX_MASK_ROOT, MASK_MANIFEST_CSV)
 
 
-# %% §3.6  Sagittal mask coverage report
+# %%
 CANONICAL_CLASSES = ("DDD", "LDB", "Normal IVD", "SS", "Spondylolisthesis", "TDB")
 _CLASS_ORDER = {c: i for i, c in enumerate(CANONICAL_CLASSES)}
 
 _SAG_FNAME_RE = re.compile(
-    r"^Sagittal_(\d{4})_(T[12])(?:_([A-Za-z0-9]+))?_mask\.png$", re.IGNORECASE)
+    r"^Sagittal_(\d{4})_(T[12])(?:_([A-Za-z0-9]+))?_mask\.png$", re.IGNORECASE
+)
 
 
 def _canonical_class(folder_name: str) -> str | None:
@@ -225,7 +246,7 @@ def _canonical_class(folder_name: str) -> str | None:
 def scan_sagittal_masks(root: Path) -> pl.DataFrame:
     if not root.is_dir():
         raise FileNotFoundError(
-            f"Sagittal mask root missing: {root}. "
+            f"Sagittal mask root missing: {root.as_posix()}. "
             "Windows zips often double-nest the same folder name."
         )
     rows, bad_names, bad_classes = [], [], set()
@@ -236,19 +257,21 @@ def scan_sagittal_masks(root: Path) -> pl.DataFrame:
             cls = f"<unclassified:{path.parent.name}>"
         m = _SAG_FNAME_RE.match(path.name)
         if not m:
-            bad_names.append(str(path.relative_to(root)))
+            bad_names.append(path.relative_to(root).as_posix())
             continue
         rows.append({
-            "class": cls, "patient_id": m.group(1),
+            "class": cls,
+            "patient_id": m.group(1),
             "sequence": m.group(2).upper(),
-            "variant": m.group(3), "filename": path.name,
-            "rel_path": str(path.relative_to(root)),
+            "variant": m.group(3),
+            "filename": path.name,
+            "rel_path": path.relative_to(root).as_posix(),
         })
     df = pl.from_dicts(rows) if rows else pl.DataFrame(schema={
         "class": pl.String, "patient_id": pl.String, "sequence": pl.String,
         "variant": pl.String, "filename": pl.String, "rel_path": pl.String,
     })
-    print(f"Scanned: {root}")
+    print(f"Scanned: {root.as_posix()}")
     print(f"  Files: {df.height}  Patients: {df['patient_id'].n_unique()}")
     print(f"  Classes: {sorted(df['class'].unique().to_list())}")
     if bad_classes:
@@ -286,45 +309,59 @@ def cohort_pairs() -> pl.DataFrame:
 cohort = cohort_pairs()
 classes_df = pl.DataFrame({"class": list(CANONICAL_CLASSES)})
 expected = cohort.join(classes_df, how="cross")
-present = (sag_primary.select("patient_id", "sequence", "class").unique()
-           .with_columns(pl.lit(True).alias("_present")))
-joined = (expected
-          .join(present, on=["patient_id", "sequence", "class"], how="left")
-          .with_columns(pl.col("_present").fill_null(False)))
+present = (
+    sag_primary.select("patient_id", "sequence", "class").unique()
+    .with_columns(pl.lit(True).alias("_present"))
+)
+joined = (
+    expected
+    .join(present, on=["patient_id", "sequence", "class"], how="left")
+    .with_columns(pl.col("_present").fill_null(False))
+)
 missing = joined.filter(~pl.col("_present")).drop("_present")
 
-print(f"\n=== Missing (patient, sequence, class) cells: "
-      f"{missing.height}/{expected.height} ===")
-print(missing.group_by("class")
-      .agg(pl.len().alias("n_missing"),
-           pl.col("patient_id").n_unique().alias("n_patients"))
-      .with_columns(pl.col("class").replace_strict(
-          _CLASS_ORDER, return_dtype=pl.Int8).alias("_o"))
-      .sort("_o").drop("_o"))
+print(
+    f"\n=== Missing (patient, sequence, class) cells: "
+    f"{missing.height}/{expected.height} ==="
+)
+print(
+    missing.group_by("class")
+    .agg(
+        pl.len().alias("n_missing"),
+        pl.col("patient_id").n_unique().alias("n_patients"),
+    )
+    .with_columns(
+        pl.col("class").replace_strict(_CLASS_ORDER, return_dtype=pl.Int8).alias("_o")
+    )
+    .sort("_o").drop("_o")
+)
 
-# Normal IVD audit (explicitly requested)
 print("\n=== 'Normal IVD' per-patient audit ===")
-per_pt = (joined.filter(pl.col("class") == "Normal IVD")
-          .group_by("patient_id")
-          .agg(pl.col("_present").sum().alias("n_seqs"),
-               pl.col("sequence").filter(pl.col("_present")).alias("seqs"))
-          .sort("patient_id"))
+per_pt = (
+    joined.filter(pl.col("class") == "Normal IVD")
+    .group_by("patient_id")
+    .agg(
+        pl.col("_present").sum().alias("n_seqs"),
+        pl.col("sequence").filter(pl.col("_present")).alias("seqs"),
+    )
+    .sort("patient_id")
+)
 for r in per_pt.iter_rows(named=True):
     tag = "OK  " if r["n_seqs"] == 2 else ("1/2 " if r["n_seqs"] == 1 else "MISS")
     print(f"  {r['patient_id']}  [{tag}]  seqs={r['seqs'] or '—'}")
 
 SAG_MISSING_CSV.parent.mkdir(parents=True, exist_ok=True)
 missing.sort("patient_id", "sequence", "class").write_csv(SAG_MISSING_CSV)
-print(f"\nWrote {SAG_MISSING_CSV}  ({missing.height} rows).")
+print(f"\nWrote {SAG_MISSING_CSV.as_posix()}  ({missing.height} rows).")
 
 
-# %% §4  Build data/studies.json
-LEVELS       = ("L3-L4", "L4-L5", "L5-S1")
-TARGETS      = ("herniation", "lss", "bulge")
-YESNO        = {"yes": 1.0, "no": 0.0}
-_SLUG        = {lvl: lvl.replace("-", "_") for lvl in LEVELS}
+# %%
+LEVELS         = ("L3-L4", "L4-L5", "L5-S1")
+TARGETS        = ("herniation", "lss", "bulge")
+YESNO          = {"yes": 1.0, "no": 0.0}
+_SLUG          = {lvl: lvl.replace("-", "_") for lvl in LEVELS}
 _DISC_TO_LEVEL = {"D3": "L3-L4", "D4": "L4-L5", "D5": "L5-S1"}
-_SEQ_MAP     = {"T1": "T1_TSE_SAG", "T2": "T2_TSE_SAG"}
+_SEQ_MAP       = {"T1": "T1_TSE_SAG", "T2": "T2_TSE_SAG"}
 
 
 def _load_sag_masks_by_ps(mask_df: pl.DataFrame) -> dict[tuple[str, str], dict[str, str]]:
@@ -337,9 +374,12 @@ def _load_sag_masks_by_ps(mask_df: pl.DataFrame) -> dict[tuple[str, str], dict[s
 
 def _load_ax_masks(mask_csv: Path) -> dict[tuple[str, str], str]:
     df = pl.read_csv(mask_csv, infer_schema=False).with_columns(
-        pl.col("patient_id").cast(pl.String).str.zfill(4))
-    return {(r["patient_id"], r["disc_level"]): r["mask_path"]
-            for r in df.iter_rows(named=True)}
+        pl.col("patient_id").cast(pl.String).str.zfill(4)
+    )
+    return {
+        (r["patient_id"], r["disc_level"]): r["mask_path"]
+        for r in df.iter_rows(named=True)
+    }
 
 
 def build_studies_json(
@@ -350,11 +390,10 @@ def build_studies_json(
     out_json:            Path = STUDIES_JSON,
 ) -> list[dict]:
     if not extraction_manifest.is_file():
-        raise FileNotFoundError(extraction_manifest)
+        raise FileNotFoundError(extraction_manifest.as_posix())
     if not source_labels.is_file():
-        raise FileNotFoundError(source_labels)
+        raise FileNotFoundError(source_labels.as_posix())
 
-    # manifest.csv → view/level/path
     manifest = pl.read_csv(extraction_manifest, infer_schema=False).with_columns(
         pl.col("patient_id").cast(pl.String).str.strip_chars().str.zfill(4),
         pl.col("disc_id").cast(pl.String).str.strip_chars(),
@@ -366,13 +405,14 @@ def build_studies_json(
           .otherwise(pl.lit(None, dtype=pl.String)).alias("view"),
         pl.col("disc_id").str.extract(r"(D[3-5])$", 1)
           .replace_strict(_DISC_TO_LEVEL, default=None).alias("disc_level"),
-        pl.concat_str([pl.col("canonical_series"), pl.col("filename")],
-                      separator="/").alias("image_path"),
+        pl.concat_str(
+            [pl.col("canonical_series"), pl.col("filename")],
+            separator="/",
+        ).alias("image_path"),
     )
     if manifest.filter(pl.col("view").is_null()).height:
         raise ValueError("Some manifest rows could not be classified.")
 
-    # labels.csv → numeric targets
     raw = pl.read_csv(source_labels, infer_schema=False)
     required = {"Patient ID", "Spinal_Level", "Herniation", "Bulge", "LSS"}
     if required - set(raw.columns):
@@ -388,37 +428,42 @@ def build_studies_json(
           .replace_strict(YESNO, default=None, return_dtype=pl.Float32).alias("lss"),
     )
 
-    # axial wide (T2 preferred)
-    axial_wide = (manifest
+    axial_wide = (
+        manifest
         .filter((pl.col("view") == "axial") & pl.col("disc_level").is_not_null())
-        .sort(["patient_id", "disc_level", "canonical_series"],
-              descending=[False, False, True])
+        .sort(["patient_id", "disc_level", "canonical_series"], descending=[False, False, True])
         .group_by("patient_id", "disc_level", maintain_order=True)
         .agg(pl.col("image_path").first())
-        .pivot(values="image_path", index="patient_id",
-               on="disc_level", aggregate_function="first")
-        .rename({lvl: f"ax_{_SLUG[lvl]}" for lvl in LEVELS}))
+        .pivot(values="image_path", index="patient_id", on="disc_level", aggregate_function="first")
+        .rename({lvl: f"ax_{_SLUG[lvl]}" for lvl in LEVELS})
+    )
 
-    labels_wide = labels.pivot(values=list(TARGETS), index="patient_id",
-                               on="disc_level", aggregate_function="first")
+    labels_wide = labels.pivot(
+        values=list(TARGETS), index="patient_id", on="disc_level", aggregate_function="first"
+    )
 
-    sag_agg = (manifest.filter(pl.col("view") == "sagittal")
+    sag_agg = (
+        manifest.filter(pl.col("view") == "sagittal")
         .with_columns(pl.col("canonical_series").str.contains("T2").alias("_is_t2"))
         .sort(["patient_id", "_is_t2"], descending=[False, True])
         .group_by("patient_id", maintain_order=True)
-        .agg(pl.col("image_path").alias("sag_imgs"),
-             pl.col("image_path").first().alias("sag_img")))
+        .agg(
+            pl.col("image_path").alias("sag_imgs"),
+            pl.col("image_path").first().alias("sag_img"),
+        )
+    )
 
-    joined = (axial_wide
-              .join(labels_wide, on="patient_id", how="inner")
-              .join(sag_agg,     on="patient_id", how="inner"))
+    joined = (
+        axial_wide
+        .join(labels_wide, on="patient_id", how="inner")
+        .join(sag_agg, on="patient_id", how="inner")
+    )
     keep = joined.filter(
         pl.all_horizontal(*[pl.col(f"ax_{_SLUG[l]}").is_not_null() for l in LEVELS])
-        & pl.all_horizontal(*[pl.col(f"{t}_{l}").is_not_null()
-                              for t in TARGETS for l in LEVELS])
+        & pl.all_horizontal(*[pl.col(f"{t}_{l}").is_not_null() for t in TARGETS for l in LEVELS])
     ).sort("patient_id")
 
-    ax_masks     = _load_ax_masks(ax_mask_csv) if ax_mask_csv.is_file() else {}
+    ax_masks = _load_ax_masks(ax_mask_csv) if ax_mask_csv.is_file() else {}
     sag_masks_lu = _load_sag_masks_by_ps(sag_mask_df)
 
     studies = []
@@ -426,15 +471,15 @@ def build_studies_json(
         pid = r["patient_id"]
         studies.append({
             "patient_id": pid,
-            "sag_img":    r["sag_img"],
-            "sag_imgs":   list(r["sag_imgs"]),
+            "sag_img": r["sag_img"],
+            "sag_imgs": list(r["sag_imgs"]),
             "sag_masks_by_seq": {
                 _SEQ_MAP[seq]: sag_masks_lu.get((pid, seq), {})
                 for seq in ("T1", "T2")
             },
             "ax_by_level": {
                 lvl: {
-                    "img":  r[f"ax_{_SLUG[lvl]}"],
+                    "img": r[f"ax_{_SLUG[lvl]}"],
                     "mask": ax_masks.get((pid, lvl)),
                 }
                 for lvl in LEVELS
@@ -442,8 +487,8 @@ def build_studies_json(
             "labels": {
                 lvl: {
                     "herniation": r[f"herniation_{lvl}"],
-                    "lss":        r[f"lss_{lvl}"],
-                    "bulge":      r[f"bulge_{lvl}"],
+                    "lss": r[f"lss_{lvl}"],
+                    "bulge": r[f"bulge_{lvl}"],
                 }
                 for lvl in LEVELS
             },
@@ -452,13 +497,16 @@ def build_studies_json(
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(studies, indent=2))
 
-    n_ax_any  = sum(1 for s in studies
-                    if any(s["ax_by_level"][lvl]["mask"] is not None for lvl in LEVELS))
-    n_ax_full = sum(1 for s in studies
-                    if all(s["ax_by_level"][lvl]["mask"] is not None for lvl in LEVELS))
-    n_sag_any = sum(1 for s in studies
-                    if any(v for seq in s["sag_masks_by_seq"].values()
-                           for v in seq.values()))
+    n_ax_any = sum(
+        1 for s in studies if any(s["ax_by_level"][lvl]["mask"] is not None for lvl in LEVELS)
+    )
+    n_ax_full = sum(
+        1 for s in studies if all(s["ax_by_level"][lvl]["mask"] is not None for lvl in LEVELS)
+    )
+    n_sag_any = sum(
+        1 for s in studies
+        if any(v for seq in s["sag_masks_by_seq"].values() for v in seq.values())
+    )
 
     balance = Counter()
     for s in studies:
@@ -470,7 +518,7 @@ def build_studies_json(
     print(f"  with axial mask (any level): {n_ax_any}")
     print(f"  with axial mask (all 3):     {n_ax_full}")
     print(f"  with ≥1 sagittal mask:       {n_sag_any}")
-    print(f"Wrote {out_json}")
+    print(f"Wrote {out_json.as_posix()}")
     print(f"Positive label counts:       {dict(balance)}")
     return studies
 
@@ -478,13 +526,10 @@ def build_studies_json(
 build_studies_json()
 
 
-# %% §5  Validation + portability guard
-import json
-from pathlib import PurePosixPath
-
+# %%
 studies = json.loads(STUDIES_JSON.read_text())
 if not studies:
-    raise ValueError(f"{STUDIES_JSON} is empty.")
+    raise ValueError(f"{STUDIES_JSON.as_posix()} is empty.")
 
 
 def _assert_relative(value: str, label: str) -> None:
@@ -494,7 +539,6 @@ def _assert_relative(value: str, label: str) -> None:
         raise ValueError(f"{label}: non-portable path {value!r}")
 
 
-# Every referenced image and mask resolves.
 missing_refs = []
 for s in studies:
     pid = s["patient_id"]
@@ -523,21 +567,21 @@ for s in studies:
 
 if missing_refs:
     raise FileNotFoundError(
-        f"{len(missing_refs)} referenced files missing; first 5: {missing_refs[:5]}")
+        f"{len(missing_refs)} referenced files missing; first 5: {missing_refs[:5]}"
+    )
 
-# Schema invariants.
 for s in studies:
     assert set(s["ax_by_level"]) == set(LEVELS), s["patient_id"]
-    assert set(s["labels"])      == set(LEVELS), s["patient_id"]
+    assert set(s["labels"]) == set(LEVELS), s["patient_id"]
     assert len(s["sag_imgs"]) == 2, s["patient_id"]
     assert s["sag_img"] == s["sag_imgs"][0]
     assert "T2_TSE_SAG" in s["sag_img"], s["patient_id"]
     for lvl in LEVELS:
         for t in TARGETS:
-            assert s["labels"][lvl][t] in (0.0, 1.0), \
+            assert s["labels"][lvl][t] in (0.0, 1.0), (
                 f"{s['patient_id']}/{lvl}/{t}={s['labels'][lvl][t]}"
+            )
 
-# manifest.csv portability.
 with EXTRACTION_MANIFEST.open(newline="", encoding="utf-8") as fh:
     for row in csv.DictReader(fh):
         for col in ("dicom_root", "source", "filename"):
@@ -547,13 +591,13 @@ print(f"Validated {len(studies)} patients × 3 levels × 3 targets.")
 print("All paths relative and resolvable ✓")
 
 
-# %% §5.5  Distribution analysis (see previous message for full plotting code)
+# %%
 # Reads labels.csv + studies.json + manifest.csv.
 # Produces 3 figures: overview, patient patterns, coverage+split.
 # Warnings surface [FAIL]/[WARN] for LSS rarity, level imbalance, all-or-nothing targets.
 
 
-# %% §6  Ready for training
+# %%
 # from data_pipeline import build_patient_studies, get_transforms, MASK_CLASSES
 # train, val = build_patient_studies("data/studies.json",
 #                                     val_size=0.2, seed=42,

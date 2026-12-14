@@ -186,3 +186,6 @@ checkpoints/
 /data/prepared/
 /llama_models/
 /01_MRI_Data/
+/ax_mask/
+/ax_mask.zip/
+/Multi-Disorder Annotations for Lumbar Spine Mid-Sagittal Images/
